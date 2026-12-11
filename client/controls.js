@@ -2,14 +2,32 @@
 const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new'
 const CATEGORY_IDS = ['settings', 'secrets', 'skills', 'plugins']
 
-function Row({ title, desc, descState, strong, stack, live, children }) {
+/** One settings row: title, description, an optional detail line under it, and controls on the right. */
+function Row({ title, desc, descState, detail, strong, stack, live, children }) {
+  const empty = value => value === undefined || value === null || value === '' || value === false
   return h('div', { className: 'dgs-row', 'data-stack': stack ? '' : undefined },
     h('div', { className: 'dgs-text' },
       h('div', { className: 'dgs-title', 'data-strong': strong ? '' : undefined }, title),
-      desc !== undefined && desc !== null && desc !== '' && h('div', {
+      !empty(desc) && h('div', {
         className: 'dgs-desc', 'data-error': descState === 'error' ? '' : undefined, 'aria-live': live ? 'polite' : undefined,
-      }, desc)),
-    children !== undefined && children !== null && children !== false && h('div', { className: 'dgs-actions' }, children))
+      }, desc),
+      !empty(detail) && h('div', { className: 'dgs-detail' }, detail)),
+    !empty(children) && h('div', { className: 'dgs-actions' }, children))
+}
+
+/** On/off switch drawn like the host's settings switch. */
+function Toggle({ checked, onChange, label, disabled }) {
+  return h('button', {
+    type: 'button', role: 'switch', 'aria-checked': checked, 'aria-label': label, disabled,
+    className: 'dgs-switch', onClick: () => onChange(!checked),
+  }, h('span', { className: 'dgs-thumb' }))
+}
+
+/** A titled group of rows, like the host's settings sections. */
+function Section({ title, aside, children }) {
+  return h('section', { className: 'dgs-section' },
+    h('div', { className: 'dgs-section-head' }, h('h3', { className: 'dgs-section-title' }, title), aside),
+    h('div', { className: 'dgs-section-body' }, children))
 }
 
 function Segmented({ label, value, options, onChange, disabled }) {

@@ -79,16 +79,36 @@ try {
   const credC = await C.read('.credentials.yaml'); assert.match(credC, /DEEPSEEK_API_KEY: sk-1/); assert.match(credC, /OTHER: keep/)
   assert.equal(await C.read('skills/mine/SKILL.md'), '# changed\n'); assert.equal(await C.read('AGENTS.md'), 'A rules\n')
 
+  // Automatic backups skip unchanged content; manual backups are always written
+  await C.engine.store.updateSettings({ backupDir: join(T, 'c-backups') })
+  const listC = async () => C.engine.localBackups(await C.store.settings()).list()
+  const before = (await listC()).length
+  const auto1 = await C.engine.run('backup', { reason: 'auto' }); assert.ok(auto1.name !== null)
+  const auto2 = await C.engine.run('backup', { reason: 'auto' }); assert.equal(auto2.unchanged, true, 'unchanged content is not backed up again')
+  assert.equal((await listC()).length, before + 1)
+  await new Promise(r => setTimeout(r, 1050))
+  await writeFile(join(C.home, 'AGENTS.md'), 'edited on C\n')
+  const auto3 = await C.engine.run('backup', { reason: 'auto' }); assert.ok(auto3.name !== null, 'a change is backed up')
+  await new Promise(r => setTimeout(r, 1050))
+  const manual = await C.engine.run('backup', { reason: 'manual' }); assert.ok(manual.name !== null, 'manual backup is always written')
   // Local backups prune to the chosen count
-  await C.engine.store.updateSettings({ backupKeep: 3 })
-  for (let i = 0; i < 5; i += 1) { await C.engine.run('backup', { reason: 'manual' }); await new Promise(r => setTimeout(r, 1050)) }
-  assert.equal((await C.engine.localBackups(await C.store.settings()).list()).length, 3)
+  await C.engine.store.updateSettings({ backupKeep: 10 })
+  for (let i = 0; i < 11; i += 1) { await C.engine.run('backup', { reason: 'manual' }); await new Promise(r => setTimeout(r, 1020)) }
+  assert.equal((await listC()).length, 10)
+  await assert.rejects(C.engine.store.updateSettings({ backupKeep: 3 }), RangeError)
   // Custom backup folder
   await C.engine.store.updateSettings({ backupDir: join(T, 'my-backups') }); await C.engine.run('backup', { reason: 'manual' })
   assert.equal((await readdir(join(T, 'my-backups'))).length, 1)
-  // Old settings migrate to categories
-  await writeFile(join(C.home, 'storages', 'github-sync', 'settings.json'), JSON.stringify({ syncSecrets: false, syncSkills: true, interval: 3 }))
-  const migrated = await C.store.settings(); assert.deepEqual(migrated.categories, { settings: true, secrets: false, skills: true, plugins: true }); assert.equal(migrated.interval, 3)
+  // Old backups move from ~/.dsh to the default folder
+  const { moveBackups } = await import('../host/archive.js')
+  await mkdir(join(T, 'legacy'), { recursive: true })
+  await writeFile(join(T, 'legacy', 'dsh-backup-20260101-000000-auto.dshbackup'), 'x'); await writeFile(join(T, 'legacy', 'other.txt'), 'keep')
+  assert.equal(await moveBackups(join(T, 'legacy'), join(T, 'new-home')), 1)
+  assert.deepEqual(await readdir(join(T, 'legacy')), ['other.txt'], 'only backup files move')
+  // Old settings migrate to categories and to the current choices
+  await writeFile(join(C.home, 'storages', 'github-sync', 'settings.json'), JSON.stringify({ syncSecrets: false, syncSkills: true, interval: 3, backupInterval: 360, backupKeep: 7 }))
+  const migrated = await C.store.settings(); assert.deepEqual(migrated.categories, { settings: true, secrets: false, skills: true, plugins: true })
+  assert.equal(migrated.interval, 5); assert.equal(migrated.backupInterval, 1440); assert.equal(migrated.backupKeep, 10)
   console.log('V2 OK: local plugins excluded, categories on/off, restore by category, local versions, export/import, pruning, custom folder, migration')
 } finally {
   await rm(T, { recursive: true, force: true })

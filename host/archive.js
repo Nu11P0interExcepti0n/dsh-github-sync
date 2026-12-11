@@ -9,7 +9,7 @@
  */
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { hostname } from 'node:os'
-import { mkdir, readdir, rm, stat } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { KDF, decrypt, deriveKeys, encrypt, newSalt } from './crypto.js'
 import { SyncError } from './errors.js'
@@ -92,6 +92,29 @@ export function describeArchive(document, body) {
     categories: body?.categories ?? null, items: body === undefined ? null : summarize(keys),
     plugins: body?.plugins ? pluginNames(body.plugins) : [],
   }
+}
+
+/** Move this plugin's backup files (and nothing else) from one folder to another; returns how many moved. */
+export async function moveBackups(from, to) {
+  let names
+  try { names = await readdir(from) } catch { return 0 }
+  const ours = names.filter(name => name.startsWith(PREFIX) && name.endsWith(EXTENSION))
+  if (ours.length === 0) return 0
+  await mkdir(to, { recursive: true, mode: 0o700 })
+  let moved = 0
+  for (const name of ours) {
+    const source = join(from, name)
+    const target = join(to, name)
+    try {
+      await rename(source, target)
+    } catch (error) {
+      if (error?.code !== 'EXDEV') throw error
+      await copyFile(source, target)
+      await rm(source, { force: true })
+    }
+    moved += 1
+  }
+  return moved
 }
 
 /** Timestamped local backups in one folder, newest first. */

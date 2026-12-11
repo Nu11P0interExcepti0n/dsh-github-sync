@@ -60,6 +60,8 @@ const statusStore = {
   },
   set(value) {
     if (value === null || typeof value !== 'object' || typeof value.connected !== 'boolean') return
+    // When an operation ends, what is on this computer may have changed.
+    if (this.value?.running && !value.running) void inventoryStore.refresh()
     this.value = value
     this.error = undefined
     this.publish()
@@ -101,6 +103,29 @@ const statusStore = {
   },
 }
 
+/** What each category holds on this computer; read when the page opens and after each operation. */
+const inventoryStore = {
+  snapshot: null,
+  listeners: new Set(),
+  inflight: undefined,
+  refresh() {
+    if (this.inflight !== undefined) return this.inflight
+    this.inflight = api('inventory')
+      .then((value) => { this.snapshot = value; for (const fn of [...this.listeners]) fn() })
+      .catch(() => {})
+      .finally(() => { this.inflight = undefined })
+    return this.inflight
+  },
+  subscribe(listener) {
+    inventoryStore.listeners.add(listener)
+    if (inventoryStore.listeners.size === 1) void inventoryStore.refresh()
+    return () => { inventoryStore.listeners.delete(listener) }
+  },
+  getSnapshot() {
+    return inventoryStore.snapshot
+  },
+}
+
 /** Start an operation, mark it running locally at once, then follow the Host's status. */
 async function startOperation(name, body) {
   await api(name, body)
@@ -114,6 +139,33 @@ function flattenDict(dict, prefix = '', out = {}) {
     else out[`${prefix}${key}`] = value
   }
   return out
+}
+
+/** "刚刚", "5 分钟前", "3 小时前", or the date for anything older than a day. */
+function relativeTime(t, iso) {
+  const at = Date.parse(iso ?? '')
+  if (!Number.isFinite(at)) return ''
+  const minutes = Math.round((Date.now() - at) / 60_000)
+  if (minutes < 1) return t('ago.now')
+  if (minutes < 60) return t('ago.minutes', { n: minutes })
+  if (minutes < 24 * 60) return t('ago.hours', { n: Math.round(minutes / 60) })
+  return formatTime(iso)
+}
+
+/** "5 分钟后" for a future time, or "即将" when it is due. */
+function untilTime(t, iso) {
+  const at = Date.parse(iso ?? '')
+  if (!Number.isFinite(at)) return ''
+  const minutes = Math.round((at - Date.now()) / 60_000)
+  if (minutes < 1) return t('in.soon')
+  if (minutes < 60) return t('in.minutes', { n: minutes })
+  return t('in.hours', { n: Math.round(minutes / 60) })
+}
+
+/** A short list of names: the first few, then "等 N 项". */
+function nameList(t, names, max = 4) {
+  if (names.length <= max) return names.join(t('listSep'))
+  return `${names.slice(0, max).join(t('listSep'))}${t('andMore', { n: names.length })}`
 }
 
 /** HH:MM today, else M/D HH:MM (with the year when it differs); `full` always shows the date. */

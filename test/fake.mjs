@@ -53,6 +53,8 @@ export async function machine(T, name, { deps = {}, bundles = ['base'], patch = 
   for (const [skill, text] of Object.entries(skills)) { await mkdir(join(home, 'skills', skill), { recursive: true }); await writeFile(join(home, 'skills', skill, 'SKILL.md'), text) }
   const credentials = new FakeCredentials(home), log = []
   const store = new Store(join(home, 'storages', 'github-sync'), credentials)
+  // Each test machine keeps its own backups; the real default folder is never touched.
+  await store.updateSettings({ backupDir: join(T, name, 'backups') })
   const engine = new SyncEngine({ store, credentials, pluginManager: fakePluginManager(profileDir, log, { fail }), home, profileDir, selfName: '@local/dsh-github-sync', selfDir,
     config: { maxFileBytes: 1e6, requestTimeoutMs: 5000, apiBase: 'https://api.github.com' } })
   return { home, profileDir, engine, store, log, credentials, read: p => readFile(join(home, p), 'utf8') }

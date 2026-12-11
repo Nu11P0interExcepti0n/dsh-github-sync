@@ -1,8 +1,9 @@
 /** Connection setup and one-at-a-time operations: GitHub sync, local backups, export and import. */
+import { createHash } from 'node:crypto'
 import { KDF, checkValue, deriveKeys, newSalt } from './crypto.js'
 import { SyncError, failure } from './errors.js'
 import { GitHub, GitHubError } from './github.js'
-import { MANIFEST } from './items.js'
+import { MANIFEST, stableJson } from './items.js'
 import { runOnce } from './run.js'
 import { LocalBackups, snapshotBody } from './archive.js'
 import { applyArchive } from './restore.js'
@@ -10,6 +11,11 @@ import { optionalBundles } from './plugins.js'
 import { parseRepo, repoKey } from './store.js'
 
 export { SyncError }
+
+/** Hash of a backup body's content; equal bodies give equal hashes. Kept only in local state. */
+function contentHash(body) {
+  return createHash('sha256').update(stableJson(body)).digest('hex')
+}
 
 export class SyncEngine {
   constructor({ store, credentials, pluginManager, logger, home, profileDir, selfName, selfDir, config }) {
@@ -44,15 +50,28 @@ export class SyncEngine {
     return new LocalBackups(this.store.backupsDir(settings))
   }
 
-  /** A full local backup (every category) before a sync, restore or import writes to this machine. */
+  /**
+   * A full local backup (every category). Automatic and before-change backups are skipped
+   * when nothing changed since the newest one, so every version in the list is a distinct
+   * state; a manual backup is always written.
+   * @returns the new backup's name, or null when it was skipped.
+   */
   async backupBeforeChange(settings, reason = 'before-sync') {
     const secrets = await this.store.secrets()
     const env = this.env(settings, { settings: true, secrets: true, skills: true, plugins: true })
     env.optionalBundles = await this.optionalBundles()
     const body = await snapshotBody(env)
-    const name = await this.localBackups(settings).create(body, secrets.passphrase, reason, settings.backupKeep)
+    const hash = contentHash(body)
     const state = await this.store.state()
-    await this.store.saveState({ ...state, lastBackup: new Date().toISOString() })
+    const backups = this.localBackups(settings)
+    const newest = (await backups.list())[0]
+    const now = new Date().toISOString()
+    if (reason !== 'manual' && newest !== undefined && newest.name === state.lastBackupName && hash === state.lastBackupHash) {
+      await this.store.saveState({ ...state, lastBackupCheck: now })
+      return null
+    }
+    const name = await backups.create(body, secrets.passphrase, reason, settings.backupKeep)
+    await this.store.saveState({ ...(await this.store.state()), lastBackup: now, lastBackupCheck: now, lastBackupName: name, lastBackupHash: hash })
     return name
   }
 
@@ -178,7 +197,7 @@ export class SyncEngine {
   async backupNow(reason) {
     const settings = await this.store.settings()
     const name = await this.backupBeforeChange(settings, reason)
-    return { ok: true, kind: 'backup', name, at: new Date().toISOString() }
+    return { ok: true, kind: 'backup', name, unchanged: name === null, at: new Date().toISOString() }
   }
 
   /** Import a file or restore a local version: back up first, then write the archive's items. */

@@ -2,15 +2,27 @@
  * Per-machine data: settings and sync state under `$DSH_HOME/storages/github-sync`
  * (never synced), and the token and passphrase as one credentials record.
  */
+import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { HOME, readOptional, writeAtomic } from './paths.js'
 
 export const CREDENTIAL_KEY = 'github-sync/default'
-export const INTERVALS = [0, 3, 15, 30, 60]
-/** Local backup intervals in minutes: off, 1 hour, 6 hours, 1 day, 1 week. */
-export const BACKUP_INTERVALS = [0, 60, 360, 1440, 10080]
-export const BACKUP_KEEP = [3, 7, 14, 30]
+/**
+ * How often GitHub is checked for other computers' changes, in minutes; 0 turns automatic
+ * sync off. Local changes are uploaded about a minute after they happen whatever is chosen.
+ */
+export const INTERVALS = [0, 5, 15, 60]
+/** Automatic local backups, in minutes: off, hourly, daily, weekly. A backup is written only when content changed. */
+export const BACKUP_INTERVALS = [0, 60, 1440, 10080]
+/** Local versions kept. Each holds a few kilobytes of settings, so keeping many is cheap. */
+export const BACKUP_KEEP = [10, 30, 100]
+/** Values earlier versions saved, mapped to the nearest current choice. */
+const MIGRATE = {
+  interval: { 3: 5, 30: 15 },
+  backupInterval: { 360: 1440 },
+  backupKeep: { 3: 10, 7: 10, 14: 30 },
+}
 
 export const DEFAULT_SETTINGS = {
   repo: null,
@@ -20,8 +32,18 @@ export const DEFAULT_SETTINGS = {
   categories: { settings: true, secrets: true, skills: true, plugins: true },
   excludeSecrets: ['MAGPIE_GATEWAY_KEY'],
   backupInterval: 1440,
-  backupKeep: 7,
+  backupKeep: 30,
   backupDir: null,
+}
+
+/**
+ * Where local backups go unless the user picks a folder. Backups must outlive the folder they
+ * back up: DSH's uninstall cleanup deletes ~/.dsh, so the default sits beside the DSH workspace
+ * in ~/Documents/deepseek-harness when that folder exists.
+ */
+export function defaultBackupsDir(root) {
+  const documents = join(HOME, 'Documents', 'deepseek-harness')
+  return existsSync(documents) ? join(documents, 'backups') : join(root, 'backups')
 }
 
 export function parseRepo(text) {
@@ -38,9 +60,14 @@ export class Store {
     this.credentials = credentials
   }
 
-  /** The folder local backups go to: the chosen one, else the plugin's storage. */
+  /** The folder local backups go to: the chosen one, else the default beside the workspace. */
   backupsDir(settings) {
-    return settings?.backupDir ? settings.backupDir : join(this.root, 'backups')
+    return settings?.backupDir ? settings.backupDir : defaultBackupsDir(this.root)
+  }
+
+  /** The folder version 2 wrote backups to by default, inside ~/.dsh. */
+  get legacyBackupsDir() {
+    return join(this.root, 'backups')
   }
 
   async readJson(name, fallback) {
@@ -65,6 +92,9 @@ export class Store {
     }
     delete settings.syncSecrets
     delete settings.syncSkills
+    for (const [field, map] of Object.entries(MIGRATE)) {
+      if (map[settings[field]] !== undefined) settings[field] = map[settings[field]]
+    }
     if (!INTERVALS.includes(settings.interval)) settings.interval = DEFAULT_SETTINGS.interval
     if (settings.mode !== 'backup-only') settings.mode = 'two-way'
     if (!Array.isArray(settings.excludeSecrets)) settings.excludeSecrets = DEFAULT_SETTINGS.excludeSecrets

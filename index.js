@@ -20,11 +20,12 @@ import { execFile } from 'node:child_process'
 import { mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describeArchive, openArchive, packArchive, readHeader, snapshotBody, EXTENSION } from './host/archive.js'
+import { describeArchive, moveBackups, openArchive, packArchive, readHeader, snapshotBody, EXTENSION } from './host/archive.js'
 import { SyncEngine, SyncError } from './host/engine.js'
 import { GitHubError } from './host/github.js'
 import { CATEGORIES, summarize } from './host/items.js'
 import { dshHome, stamp, tildify } from './host/paths.js'
+import { fingerprint, inventory } from './host/inventory.js'
 import { realDir } from './host/plugins.js'
 import { Store } from './host/store.js'
 import { createSyncTool } from './host/tool.js'
@@ -114,8 +115,10 @@ export function apply(ctx, config = {}) {
       conflicts: summarize(state.conflicts ?? []),
       backupDir: tildify(store.backupsDir(settings)),
       backupDirCustom: settings.backupDir !== null,
-      backups: backups.slice(0, 50),
+      backups: backups.slice(0, 100),
       lastBackup: state.lastBackup ?? null,
+      nextCheckAt: connected && settings.interval > 0 && state.pendingChoice === undefined && lastAttempt > 0
+        ? new Date(lastAttempt + settings.interval * 60_000).toISOString() : null,
       canChooseFolder: ctx.get('directoryPicker')?.capability?.().kind === 'native',
     }
   }
@@ -140,6 +143,13 @@ export function apply(ctx, config = {}) {
 
   const routes = [
     ['status', 'GET', () => status()],
+    ['inventory', 'GET', async () => {
+      const current = await ready
+      const settings = await store.settings()
+      let bundles = null
+      try { bundles = await current.pluginManager?.listBundles() ?? null } catch { /* plugin names fall back to package names */ }
+      return inventory(current.env(settings), bundles)
+    }],
     ['connect', 'POST', async (request) => {
       const current = await ready
       if (current.busy) throw new SyncError('busy', 'A sync is already running.')
@@ -286,7 +296,27 @@ export function apply(ctx, config = {}) {
     sub.effect(() => sub.tools.register(createSyncTool({ status, run })), 'github-sync: tool')
   })
 
-  // Every 20 s: run a GitHub sync or a local backup once its interval has passed.
+  // Backups written before version 3 lived inside ~/.dsh; move them to the current default folder once.
+  ctx.effect(() => {
+    void (async () => {
+      const settings = await store.settings()
+      const target = store.backupsDir(settings)
+      if (settings.backupDir !== null || target === store.legacyBackupsDir) return
+      const moved = await moveBackups(store.legacyBackupsDir, target)
+      if (moved > 0) ctx.logger?.info?.(`github-sync: moved ${moved} local backups to ${target}`)
+    })().catch(error => ctx.logger?.warn?.('github-sync: could not move old backups', error))
+    return () => {}
+  }, 'github-sync: backup folder migration')
+
+  /**
+   * Every 20 s, once the startup delay has passed:
+   * - an automatic local backup when its interval has passed (skipped when nothing changed);
+   * - a GitHub sync when anything sync reads changed and then stayed unchanged for one more tick,
+   *   so a local edit reaches GitHub within about a minute;
+   * - a GitHub sync at startup and then at the chosen interval, to bring in other computers' changes.
+   */
+  let syncedPrint
+  let seenPrint
   ctx.effect(() => {
     let stopped = false
     const startedAt = Date.now()
@@ -296,7 +326,7 @@ export function apply(ctx, config = {}) {
       const settings = await store.settings()
       const state = await store.state()
       if (settings.backupInterval > 0) {
-        const last = Date.parse(state.lastBackup ?? '') || 0
+        const last = Date.parse(state.lastBackupCheck ?? state.lastBackup ?? '') || 0
         if (Date.now() - last >= settings.backupInterval * 60_000) {
           await run('backup', { reason: 'auto' }).catch(error => ctx.logger?.warn?.('github-sync: automatic backup failed', error))
           return
@@ -305,11 +335,17 @@ export function apply(ctx, config = {}) {
       if (settings.repo === null || settings.interval === 0) return
       // A backup made on another computer waits for Restore or Merge; automatic sync never decides that.
       if (state.pendingChoice !== undefined) return
-      if (lastAttempt === 0) lastAttempt = Date.parse(state.lastResult?.at ?? '') || 1
-      if (Date.now() - lastAttempt < settings.interval * 60_000) return
       const secrets = await store.secrets()
       if (typeof secrets.token !== 'string' || secrets.token === '') return
+      const print = await fingerprint(current.env(settings))
+      const due = lastAttempt === 0 || Date.now() - lastAttempt >= settings.interval * 60_000
+      const changed = syncedPrint !== undefined && print !== syncedPrint && print === seenPrint
+      seenPrint = print
+      if (!due && !changed) return
       await run('sync').catch(() => {})
+      // What the sync itself wrote is the new baseline, so a pull does not trigger another sync.
+      syncedPrint = await fingerprint(current.env(await store.settings()))
+      seenPrint = syncedPrint
     }
     const timer = setInterval(() => {
       if (stopped || Date.now() - startedAt < options.startupDelayMs) return
