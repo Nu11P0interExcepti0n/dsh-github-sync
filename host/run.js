@@ -1,21 +1,24 @@
 /**
- * The body of one operation: plan, push one commit, then apply pulled items locally.
- * Pushing first means a pull that restarts plugins (a profile patch or plugin change)
- * cannot interrupt the upload; an interrupted pull is finished by the next sync.
+ * The body of one GitHub operation: plan, take a local backup when this computer will
+ * change, push one commit, then apply pulled items. Pushing first means a pull that
+ * restarts plugins cannot interrupt the upload; an interrupted pull finishes next sync.
  */
 import { hostname } from 'node:os'
-import { checkValue, decrypt, encrypt, secretHash } from './crypto.js'
+import { checkValue, decrypt, encrypt, gitBlobSha, secretHash } from './crypto.js'
 import { SyncError } from './errors.js'
-import { gitBlobSha } from './crypto.js'
-import { MANIFEST, PLUGINS_FILE, SECRETS_FILE, collectLocal, collectRemote, stableJson, summarize } from './items.js'
-import { unionPluginState } from './plugins.js'
-import { Backups, fromPortable, toPortable } from './paths.js'
+import { CATEGORIES, MANIFEST, PLUGINS_FILE, SECRETS_FILE, collectLocal, collectRemote, stableJson, summarize } from './items.js'
 import { computePlan, nextBase } from './plan.js'
+import { unionPluginState } from './plugins.js'
 import { applyPulls } from './pull.js'
 import { repoKey } from './store.js'
 
-const MANIFEST_CORE = ['format', 'crypto', 'secrets', 'plugins']
+const MANIFEST_CORE = ['format', 'crypto', 'secrets']
 const core = manifest => (manifest === null ? null : Object.fromEntries(MANIFEST_CORE.map(key => [key, manifest[key] ?? null])))
+
+export function report(actions, conflicts) {
+  const of = name => summarize(actions.filter(a => a.action === name).map(a => a.key))
+  return { push: of('push'), pull: of('pull'), deleteRemote: of('delete-remote'), deleteLocal: of('delete-local'), conflicts: summarize(conflicts) }
+}
 
 export async function runOnce(engine, kind, options) {
   const settings = await engine.store.settings()
@@ -27,17 +30,17 @@ export async function runOnce(engine, kind, options) {
   const gh = engine.client(secrets.token)
   const remoteState = await engine.readRemote(gh, repo)
   const { tree, manifest } = remoteState
+  const categories = { ...settings.categories }
   let keys
-  if (settings.syncSecrets) {
-    if (typeof secrets.passphrase !== 'string' || secrets.passphrase === '') {
-      throw new SyncError('need-passphrase', 'Set a sync passphrase to sync API keys.')
+  if (categories.secrets) {
+    if (typeof secrets.passphrase === 'string' && secrets.passphrase !== '') {
+      keys = await engine.keysFor(secrets.passphrase, await engine.checkPassphrase(secrets.passphrase, manifest))
+    } else {
+      categories.secrets = false // No passphrase: API keys stay on this computer.
     }
-    keys = await engine.keysFor(secrets.passphrase, await engine.checkPassphrase(secrets.passphrase, manifest))
   }
-  const env = {
-    home: engine.home, profileDir: engine.profileDir, selfName: engine.selfName, selfDir: engine.selfDir, settings,
-    maxFileBytes: engine.config.maxFileBytes, excludeSecrets: settings.excludeSecrets, remotePlugins: manifest?.plugins ?? {},
-  }
+  const env = engine.env(settings, categories)
+  env.optionalBundles = await engine.optionalBundles()
   const local = await collectLocal(env, keys)
   const remote = collectRemote(tree, manifest, env)
   const state = await engine.store.state()
@@ -49,62 +52,60 @@ export async function runOnce(engine, kind, options) {
   }
   // Merging an existing backup, and resolving conflicts, are two-way whatever the saved direction.
   const mode = kind === 'merge' || kind === 'resolve' ? 'two-way' : settings.mode
-  const { actions, conflicts } = computePlan({
-    local, remote, base, mode, restore: kind === 'restore' ? 'remote' : undefined, choices,
-  })
-  // First merge of two computers: install the plugins of both instead of asking which list wins.
+  const { actions, conflicts } = computePlan({ local, remote, base, mode, restore: kind === 'restore' ? 'remote' : undefined, choices })
+  // First merge of two computers: keep the plugins of both instead of asking which list wins.
   const pluginConflict = conflicts.indexOf(PLUGINS_FILE)
-  if (base === null && pluginConflict >= 0 && kind !== 'preview') {
-    const remotePlugins = JSON.parse((await gh.blob(repo, remote.get(PLUGINS_FILE).sha)).toString('utf8'))
-    for (const entry of Object.values(remotePlugins.dependencies ?? {})) {
-      if (typeof entry?.spec === 'string') entry.spec = toPortable(fromPortable(entry.spec))
-    }
-    const union = unionPluginState(local.get(PLUGINS_FILE).state, remotePlugins)
+  if (base === null && pluginConflict >= 0) {
+    const union = unionPluginState(local.get(PLUGINS_FILE).state, JSON.parse((await gh.blob(repo, remote.get(PLUGINS_FILE).sha)).toString('utf8')))
     const bytes = Buffer.from(stableJson(union), 'utf8')
     local.set(PLUGINS_FILE, { key: PLUGINS_FILE, hash: gitBlobSha(bytes), bytes, state: union })
     conflicts.splice(pluginConflict, 1)
-    actions.push({ key: PLUGINS_FILE, action: 'push' }, { key: PLUGINS_FILE, action: 'apply', state: union })
+    actions.push({ key: PLUGINS_FILE, action: 'push' }, { key: PLUGINS_FILE, action: 'apply', state: union, additive: true })
   }
-  const report = {
-    push: summarize(actions.filter(a => a.action === 'push').map(a => a.key)),
-    pull: summarize(actions.filter(a => a.action === 'pull').map(a => a.key)),
-    deleteRemote: summarize(actions.filter(a => a.action === 'delete-remote').map(a => a.key)),
-    deleteLocal: summarize(actions.filter(a => a.action === 'delete-local').map(a => a.key)),
-    conflicts: summarize(conflicts),
+  const summary = report(actions, conflicts)
+  if (kind === 'preview') {
+    return { ok: true, kind, firstSync: base === null, remoteHasData: manifest !== null, secretsSkipped: settings.categories.secrets && !categories.secrets, ...summary }
   }
-  if (kind === 'preview') return { ok: true, kind, firstSync: base === null, remoteHasData: manifest !== null, ...report }
 
-  const needSecrets = keys !== undefined && actions.some(a => a.key.startsWith('secret:'))
-  const remoteSecrets = needSecrets && tree.has(SECRETS_FILE)
+  const changesLocal = actions.some(a => a.action === 'pull' || a.action === 'delete-local' || a.action === 'apply')
+  const backupName = changesLocal ? await engine.backupBeforeChange(settings) : null
+  const remoteSecrets = keys !== undefined && tree.has(SECRETS_FILE)
+    && actions.some(a => a.key.startsWith('secret:'))
     ? JSON.parse(decrypt(keys, await gh.blob(repo, tree.get(SECRETS_FILE).sha)))
     : {}
-  const head = await push(engine, gh, repo, { remoteState, local, actions, keys, remoteSecrets, env })
-
-  const backups = new Backups(engine.store.backupsDir, engine.config.keepBackups)
-  const { failed, warnings } = await applyPulls(engine, gh, repo, { actions, remote, remoteSecrets, env, manifest, backups })
-  if (backups.used) await backups.prune()
+  const head = await push(engine, gh, repo, { remoteState, local, actions, keys, remoteSecrets })
+  const source = {
+    readFile: key => gh.blob(repo, remote.get(key).sha),
+    fileMode: key => remote.get(key)?.mode,
+    secrets: remoteSecrets,
+    plugins: async key => JSON.parse((await gh.blob(repo, remote.get(key).sha)).toString('utf8')),
+  }
+  const { failed, warnings } = await applyPulls(engine, { actions, source, env })
   const nextHashes = nextBase({ local, remote, base, actions, conflicts, failed })
-  const pulledKeys = actions.filter(a => a.action === 'pull' || a.action === 'delete-local' || a.action === 'apply').map(a => a.key)
+  // Categories switched off keep their old base, so turning one back on compares against the last sync.
+  for (const [key, hash] of base ?? []) {
+    if (!local.has(key) && !remote.has(key) && !nextHashes.has(key)) nextHashes.set(key, hash)
+  }
+  const pulledKeys = actions.filter(a => a.action !== 'push' && a.action !== 'delete-remote').map(a => a.key)
   const result = {
-    ok: true, kind, at: new Date().toISOString(), ...report, warnings,
-    backupDir: backups.used ? backups.dir : null,
-    // Pulled plugins or profile configuration take effect through a recomposition that may need a window reload.
-    reloadSuggested: pulledKeys.some(key => key === 'plugins/plugins.json' || key.startsWith('profile/') || key.startsWith('plugins/local/')),
+    ok: true, kind, at: new Date().toISOString(), ...summary, warnings, backupName,
+    secretsSkipped: settings.categories.secrets && !categories.secrets,
+    reloadSuggested: pulledKeys.some(key => key === PLUGINS_FILE || key.startsWith('profile/')),
   }
   // Any completed sync settles the choice about a backup made elsewhere; pendingChoice is not carried over.
   await engine.store.saveState({
+    ...state, pendingChoice: undefined,
     repo: repoKey(repo), head, base: Object.fromEntries(nextHashes), conflicts, lastSync: result.at, lastResult: result,
   })
   return result
 }
 
 /** Upload pushed items and the manifest as one commit; returns the new head. */
-async function push(engine, gh, repo, { remoteState, local, actions, keys, remoteSecrets, env }) {
-  const { head, treeSha, tree, manifest } = remoteState
+async function push(engine, gh, repo, { remoteState, local, actions, keys, remoteSecrets }) {
+  const { head, treeSha, manifest } = remoteState
   const entries = []
   const merged = { ...remoteSecrets }
   let secretsChanged = false
-  const finalKeys = new Set(tree.keys())
   for (const { key, action } of actions) {
     if (action !== 'push' && action !== 'delete-remote') continue
     if (key.startsWith('secret:')) {
@@ -115,19 +116,9 @@ async function push(engine, gh, repo, { remoteState, local, actions, keys, remot
     } else if (action === 'push') {
       const item = local.get(key)
       entries.push({ path: key, mode: item.executable === true ? '100755' : '100644', type: 'blob', sha: await gh.createBlob(repo, item.bytes) })
-      finalKeys.add(key)
     } else {
       entries.push({ path: key, mode: '100644', type: 'blob', sha: null })
-      finalKeys.delete(key)
     }
-  }
-  const plugins = {}
-  for (const [safe, info] of Object.entries(manifest?.plugins ?? {})) plugins[safe] = info
-  for (const [safe, root] of env.roots) {
-    plugins[safe] = { name: root.name, path: toPortable(root.dir), ...(root.git === undefined ? {} : { git: root.git }) }
-  }
-  for (const safe of Object.keys(plugins)) {
-    if (![...finalKeys].some(key => key.startsWith(`plugins/local/${safe}/`))) delete plugins[safe]
   }
   const next = {
     format: 1,
@@ -135,13 +126,12 @@ async function push(engine, gh, repo, { remoteState, local, actions, keys, remot
     secrets: secretsChanged
       ? Object.fromEntries(Object.entries(merged).sort().map(([id, value]) => [id, secretHash(keys, id, value)]))
       : manifest?.secrets ?? {},
-    plugins,
   }
   if (secretsChanged) {
     entries.push({ path: SECRETS_FILE, mode: '100644', type: 'blob', sha: await gh.createBlob(repo, encrypt(keys, JSON.stringify(merged))) })
   }
   if (entries.length === 0 && stableJson(core(manifest)) === stableJson(next)) return head
-  const written = { ...next, updatedAt: new Date().toISOString(), updatedBy: hostname(), app: 'dsh-github-sync' }
+  const written = { ...next, updatedAt: new Date().toISOString(), updatedBy: hostname(), app: 'dsh-github-sync', categories: CATEGORIES }
   entries.push({ path: MANIFEST, mode: '100644', type: 'blob', sha: await gh.createBlob(repo, Buffer.from(stableJson(written), 'utf8')) })
   const changed = entries.length - 1
   const newTree = await gh.createTree(repo, treeSha, entries)

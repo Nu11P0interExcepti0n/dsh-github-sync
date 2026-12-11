@@ -1,0 +1,137 @@
+/**
+ * Backup archives: one file holding every item of the chosen categories. Exports and
+ * the local automatic backups use the same format. Files are gzip-compressed JSON;
+ * with a passphrase the whole body is encrypted, otherwise API keys are left out.
+ *
+ *   { format: 'dsh-backup', version: 1, createdAt, host, encrypted: false, body: {...} }
+ *   { format: 'dsh-backup', version: 1, createdAt, host, encrypted: true, crypto: {salt, kdf}, box: {...} }
+ *   body = { categories, files: {key: {data, mode}}, plugins, secrets: {id: value} }
+ */
+import { gunzipSync, gzipSync } from 'node:zlib'
+import { hostname } from 'node:os'
+import { mkdir, readdir, rm, stat } from 'node:fs/promises'
+import { join } from 'node:path'
+import { KDF, decrypt, deriveKeys, encrypt, newSalt } from './crypto.js'
+import { SyncError } from './errors.js'
+import { CATEGORIES, PLUGINS_FILE, categoryOf, collectLocal, summarize } from './items.js'
+import { isSafeRelative, readOptional, stamp, writeAtomic } from './paths.js'
+import { pluginNames } from './plugins.js'
+
+export const EXTENSION = '.dshbackup'
+const PREFIX = 'dsh-backup-'
+
+/** Every item of the chosen categories on this machine, as an archive body. */
+export async function snapshotBody(env) {
+  const items = await collectLocal(env, undefined)
+  const files = {}
+  let plugins = null
+  const secrets = {}
+  for (const [key, item] of items) {
+    if (key === PLUGINS_FILE) plugins = item.state
+    else if (key.startsWith('secret:')) secrets[key.slice(7)] = item.value
+    else files[key] = { data: item.bytes.toString('base64'), mode: item.executable === true ? '100755' : '100644' }
+  }
+  return { categories: CATEGORIES.filter(c => env.categories[c] !== false), files, plugins, secrets }
+}
+
+/** Serialize a body; secrets are dropped when there is no passphrase to protect them. */
+export async function packArchive(body, passphrase) {
+  const header = { format: 'dsh-backup', version: 1, createdAt: new Date().toISOString(), host: hostname() }
+  let document
+  if (typeof passphrase === 'string' && passphrase !== '') {
+    const keys = await deriveKeys(passphrase, newSalt(), KDF)
+    document = { ...header, encrypted: true, crypto: { salt: keys.salt, kdf: keys.kdf }, box: JSON.parse(encrypt(keys, JSON.stringify(body)).toString('utf8')) }
+  } else {
+    const plain = { ...body, secrets: {}, categories: body.categories.filter(c => c !== 'secrets') }
+    document = { ...header, encrypted: false, body: plain }
+  }
+  return gzipSync(Buffer.from(JSON.stringify(document), 'utf8'))
+}
+
+/** Read an archive file's header without the passphrase. */
+export function readHeader(bytes) {
+  let document
+  try {
+    document = JSON.parse(gunzipSync(bytes).toString('utf8'))
+  } catch {
+    throw new SyncError('bad-archive', 'This file is not a DeepSeek Harness backup.')
+  }
+  if (document?.format !== 'dsh-backup') throw new SyncError('bad-archive', 'This file is not a DeepSeek Harness backup.')
+  if (document.version !== 1) throw new SyncError('format', 'A newer version of the plugin wrote this backup.')
+  return document
+}
+
+/** The body of an archive; an encrypted one needs its passphrase. */
+export async function openArchive(document, passphrase) {
+  if (document.encrypted !== true) return validate(document.body)
+  if (typeof passphrase !== 'string' || passphrase === '') throw new SyncError('archive-passphrase', 'This backup is encrypted; enter its passphrase.')
+  const keys = await deriveKeys(passphrase, document.crypto.salt, document.crypto.kdf)
+  let text
+  try {
+    text = decrypt(keys, JSON.stringify(document.box))
+  } catch {
+    throw new SyncError('wrong-passphrase', 'The passphrase does not match this backup.')
+  }
+  return validate(JSON.parse(text))
+}
+
+function validate(body) {
+  if (body === null || typeof body !== 'object' || typeof body.files !== 'object') throw new SyncError('bad-archive', 'The backup is damaged.')
+  for (const key of Object.keys(body.files)) {
+    if (!isSafeRelative(key) || categoryOf(key) === undefined) throw new SyncError('bad-archive', `The backup holds an unexpected path: ${key}`)
+  }
+  return { categories: Array.isArray(body.categories) ? body.categories : [], files: body.files, plugins: body.plugins ?? null, secrets: body.secrets ?? {} }
+}
+
+/** What an archive holds, grouped for display. */
+export function describeArchive(document, body) {
+  const keys = [...Object.keys(body?.files ?? {}), ...Object.keys(body?.secrets ?? {}).map(id => `secret:${id}`)]
+  if (body?.plugins !== null && body?.plugins !== undefined) keys.push(PLUGINS_FILE)
+  return {
+    createdAt: document.createdAt ?? null, host: document.host ?? null, encrypted: document.encrypted === true,
+    categories: body?.categories ?? null, items: body === undefined ? null : summarize(keys),
+    plugins: body?.plugins ? pluginNames(body.plugins) : [],
+  }
+}
+
+/** Timestamped local backups in one folder, newest first. */
+export class LocalBackups {
+  constructor(dir) {
+    this.dir = dir
+  }
+
+  async list() {
+    let names
+    try { names = await readdir(this.dir) } catch { return [] }
+    const out = []
+    for (const name of names) {
+      if (!name.startsWith(PREFIX) || !name.endsWith(EXTENSION)) continue
+      try {
+        const info = await stat(join(this.dir, name))
+        out.push({ name, size: info.size, at: info.mtime.toISOString(), reason: /-(\w+)\.dshbackup$/u.exec(name)?.[1] ?? 'auto' })
+      } catch { /* removed meanwhile */ }
+    }
+    return out.sort((a, b) => b.name.localeCompare(a.name))
+  }
+
+  /** Write a backup of the given body; `reason` is auto, manual or before-sync. */
+  async create(body, passphrase, reason, keep) {
+    await mkdir(this.dir, { recursive: true, mode: 0o700 })
+    const name = `${PREFIX}${stamp()}-${reason}${EXTENSION}`
+    await writeAtomic(join(this.dir, name), await packArchive(body, passphrase), { mode: 0o600 })
+    await this.prune(keep)
+    return name
+  }
+
+  async read(name) {
+    if (!name.startsWith(PREFIX) || !name.endsWith(EXTENSION) || name.includes('/')) throw new SyncError('bad-archive', 'Unknown backup.')
+    const bytes = await readOptional(join(this.dir, name))
+    if (bytes === undefined) throw new SyncError('bad-archive', 'This backup no longer exists.')
+    return bytes
+  }
+
+  async prune(keep) {
+    const all = await this.list()
+    for (const entry of all.slice(Math.max(1, keep))) await rm(join(this.dir, entry.name), { force: true })
+  }
+}

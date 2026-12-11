@@ -3,20 +3,25 @@
  * (never synced), and the token and passphrase as one credentials record.
  */
 import { mkdir } from 'node:fs/promises'
-import { join } from 'node:path'
-import { readOptional, writeAtomic } from './paths.js'
+import { isAbsolute, join, resolve } from 'node:path'
+import { HOME, readOptional, writeAtomic } from './paths.js'
 
 export const CREDENTIAL_KEY = 'github-sync/default'
 export const INTERVALS = [0, 3, 15, 30, 60]
+/** Local backup intervals in minutes: off, 1 hour, 6 hours, 1 day, 1 week. */
+export const BACKUP_INTERVALS = [0, 60, 360, 1440, 10080]
+export const BACKUP_KEEP = [3, 7, 14, 30]
 
 export const DEFAULT_SETTINGS = {
   repo: null,
   login: null,
   interval: 15,
   mode: 'two-way',
-  syncSecrets: true,
-  syncSkills: true,
+  categories: { settings: true, secrets: true, skills: true, plugins: true },
   excludeSecrets: ['MAGPIE_GATEWAY_KEY'],
+  backupInterval: 1440,
+  backupKeep: 7,
+  backupDir: null,
 }
 
 export function parseRepo(text) {
@@ -33,8 +38,9 @@ export class Store {
     this.credentials = credentials
   }
 
-  get backupsDir() {
-    return join(this.root, 'backups')
+  /** The folder local backups go to: the chosen one, else the plugin's storage. */
+  backupsDir(settings) {
+    return settings?.backupDir ? settings.backupDir : join(this.root, 'backups')
   }
 
   async readJson(name, fallback) {
@@ -51,29 +57,47 @@ export class Store {
   async settings() {
     const saved = await this.readJson('settings.json', {})
     const settings = { ...DEFAULT_SETTINGS, ...saved }
+    // Settings written by version 1 kept two switches instead of categories.
+    settings.categories = { ...DEFAULT_SETTINGS.categories, ...(saved.categories ?? {}) }
+    if (saved.categories === undefined) {
+      if (saved.syncSecrets === false) settings.categories.secrets = false
+      if (saved.syncSkills === false) settings.categories.skills = false
+    }
+    delete settings.syncSecrets
+    delete settings.syncSkills
     if (!INTERVALS.includes(settings.interval)) settings.interval = DEFAULT_SETTINGS.interval
     if (settings.mode !== 'backup-only') settings.mode = 'two-way'
     if (!Array.isArray(settings.excludeSecrets)) settings.excludeSecrets = DEFAULT_SETTINGS.excludeSecrets
+    if (!BACKUP_INTERVALS.includes(settings.backupInterval)) settings.backupInterval = DEFAULT_SETTINGS.backupInterval
+    if (!BACKUP_KEEP.includes(settings.backupKeep)) settings.backupKeep = DEFAULT_SETTINGS.backupKeep
+    if (typeof settings.backupDir !== 'string' || !isAbsolute(settings.backupDir)) settings.backupDir = null
     return settings
   }
 
   /** Merge validated fields into the saved settings. */
   async updateSettings(patch) {
-    const current = await this.settings()
-    const next = { ...current }
-    if (patch.interval !== undefined) {
-      if (!INTERVALS.includes(patch.interval)) throw new RangeError('interval must be one of 0, 3, 15, 30, 60')
-      next.interval = patch.interval
+    const next = await this.settings()
+    const pick = (field, allowed) => {
+      if (patch[field] === undefined) return
+      if (!allowed.includes(patch[field])) throw new RangeError(`${field} must be one of ${allowed.join(', ')}`)
+      next[field] = patch[field]
     }
-    if (patch.mode !== undefined) {
-      if (patch.mode !== 'two-way' && patch.mode !== 'backup-only') throw new RangeError('mode must be two-way or backup-only')
-      next.mode = patch.mode
-    }
-    for (const field of ['syncSecrets', 'syncSkills']) {
-      if (patch[field] !== undefined) {
-        if (typeof patch[field] !== 'boolean') throw new TypeError(`${field} must be a boolean`)
-        next[field] = patch[field]
+    pick('interval', INTERVALS)
+    pick('mode', ['two-way', 'backup-only'])
+    pick('backupInterval', BACKUP_INTERVALS)
+    pick('backupKeep', BACKUP_KEEP)
+    if (patch.categories !== undefined) {
+      for (const [category, on] of Object.entries(patch.categories)) {
+        if (!(category in DEFAULT_SETTINGS.categories)) throw new RangeError(`unknown category ${category}`)
+        if (typeof on !== 'boolean') throw new TypeError(`${category} must be a boolean`)
+        next.categories[category] = on
       }
+    }
+    if (patch.backupDir !== undefined) {
+      if (patch.backupDir !== null && (typeof patch.backupDir !== 'string' || !isAbsolute(patch.backupDir))) {
+        throw new TypeError('backupDir must be an absolute path')
+      }
+      next.backupDir = patch.backupDir === null ? null : resolve(patch.backupDir.replace(/^~(?=\/|$)/u, HOME))
     }
     if (patch.repo !== undefined) next.repo = patch.repo
     if (patch.login !== undefined) next.login = patch.login
@@ -104,10 +128,12 @@ export class Store {
     })
   }
 
+  /** Forget the GitHub connection; local backups, the passphrase and categories stay. */
   async forget() {
-    await this.credentials?.deleteRecord(CREDENTIAL_KEY)
+    await this.saveSecrets({ token: '' })
     const settings = await this.settings()
-    await this.writeJson('settings.json', { ...settings, repo: null })
-    await this.saveState({})
+    await this.writeJson('settings.json', { ...settings, repo: null, login: null })
+    const state = await this.state()
+    await this.saveState({ lastBackup: state.lastBackup })
   }
 }

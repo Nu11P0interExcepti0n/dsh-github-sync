@@ -72,21 +72,19 @@ export function isSecretId(id) {
  * Apply pulled secret items. `changes` maps ids to a value, or undefined to remove it.
  * API keys go through the credentials service, which owns the file's lock and format.
  */
-export async function applySecretItems({ credentials, home, changes, backups }) {
+export async function applySecretItems({ credentials, home, changes }) {
   const envChanges = new Map()
   for (const [id, value] of changes) {
     if (!isSecretId(id)) throw new Error(`invalid secret item: ${id}`)
     const [kind, name] = id.split('/')
     if (kind === 'env') { envChanges.set(name, value); continue }
     if (credentials === undefined) throw new Error('The credentials service is not available; API keys cannot be restored.')
-    await backups.save(join(home, '.credentials.yaml'))
     if (value === undefined) await credentials.unset(name)
     else await credentials.set(name, value)
   }
   if (envChanges.size === 0) return
   const path = join(home, '.env')
   const current = await readOptional(path)
-  await backups.save(path)
   const lines = current === undefined ? [] : current.toString('utf8').split(/\r?\n/u)
   if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop()
   const done = new Set()

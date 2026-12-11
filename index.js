@@ -1,23 +1,30 @@
 /**
  * Host half of GitHub sync. Routes (inside Connection's authentication fence):
- *   GET  /api/github-sync/status       connection, settings, last result, conflicts
- *   POST /api/github-sync/connect      {token, repo?, passphrase?}
- *   POST /api/github-sync/settings     {interval?, mode?, syncSecrets?, syncSkills?, passphrase?}
- *   POST /api/github-sync/preview      plan only; waits for the result
- *   POST /api/github-sync/sync         202; poll status
- *   POST /api/github-sync/restore      202; GitHub's version of every differing item
- *   POST /api/github-sync/resolve      {choice: 'local'|'remote'}; 202
- *   POST /api/github-sync/disconnect   forget the token, passphrase and sync state
- *   POST /api/github-sync/reveal       open the local backups folder
+ *   GET  status                     connection, settings, last result, conflicts, local backups
+ *   POST connect      {token?, repo?, passphrase?}
+ *   POST settings     {interval?, mode?, categories?, backupInterval?, backupKeep?, backupDir?, passphrase?}
+ *   POST preview                    plan only; waits for the result
+ *   POST sync | merge | restore     started in the background; poll status
+ *   POST resolve      {choice}      'local' | 'remote' for every pending conflict
+ *   POST dismiss                    keep a found backup's prompt for later
+ *   POST disconnect                 forget the token; local backups stay
+ *   POST backup                     write a local backup now
+ *   GET  export?categories=a,b&encrypt=1   download a .dshbackup file
+ *   POST inspect      file bytes, ?passphrase via header   describe an archive before importing
+ *   POST import       file bytes, ?categories=   apply an archive file
+ *   POST restore-local {name, categories}       apply one local backup
+ *   POST choose-folder              native folder chooser for the backup folder
+ *   POST reveal                     open the backup folder in Finder
  */
 import { execFile } from 'node:child_process'
 import { mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { describeArchive, openArchive, packArchive, readHeader, snapshotBody, EXTENSION } from './host/archive.js'
 import { SyncEngine, SyncError } from './host/engine.js'
 import { GitHubError } from './host/github.js'
-import { summarize } from './host/items.js'
-import { dshHome, toPortable } from './host/paths.js'
+import { CATEGORIES, summarize } from './host/items.js'
+import { dshHome, stamp, tildify } from './host/paths.js'
 import { realDir } from './host/plugins.js'
 import { Store } from './host/store.js'
 import { createSyncTool } from './host/tool.js'
@@ -26,8 +33,9 @@ export const inject = ['connection', 'credentials']
 
 const PACKAGE = '@local/dsh-github-sync'
 const BASE = '/api/github-sync'
-const HOST_VERSION = 1
+const HOST_VERSION = 2
 const TICK_MS = 20_000
+const MAX_ARCHIVE_BYTES = 200 * 1024 * 1024
 
 const NO_STORE = { 'cache-control': 'no-store' }
 const json = (status, body) => Response.json(body, { status, headers: NO_STORE })
@@ -39,10 +47,19 @@ function errorStatus(error) {
   return 500
 }
 
-const errorBody = error => ({
-  code: error?.code ?? 'failed',
-  message: error instanceof Error ? error.message : String(error),
-})
+const errorBody = error => ({ code: error?.code ?? 'failed', message: error instanceof Error ? error.message : String(error) })
+
+/** Categories from a comma list or an object; unknown names are refused. */
+function parseCategories(value) {
+  const names = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',').filter(Boolean) : null
+  if (names === null) {
+    if (value !== null && typeof value === 'object') return Object.fromEntries(CATEGORIES.map(c => [c, value[c] === true]))
+    throw new SyncError('bad-categories', 'Choose what to include.')
+  }
+  for (const name of names) if (!CATEGORIES.includes(name)) throw new SyncError('bad-categories', `Unknown category ${name}.`)
+  if (names.length === 0) throw new SyncError('bad-categories', 'Choose at least one category.')
+  return Object.fromEntries(CATEGORIES.map(c => [c, names.includes(c)]))
+}
 
 export function apply(ctx, config = {}) {
   const home = dshHome()
@@ -52,15 +69,11 @@ export function apply(ctx, config = {}) {
     apiBase: config.apiBase ?? 'https://api.github.com',
     requestTimeoutMs: config.requestTimeoutMs ?? 30_000,
     maxFileBytes: config.maxFileBytes ?? 5 * 1024 * 1024,
-    keepBackups: config.keepBackups ?? 20,
     startupDelayMs: config.startupDelayMs ?? 30_000,
   }
-  const selfDirPromise = realDir(dirname(fileURLToPath(import.meta.url)))
   let engine
-  const ready = selfDirPromise.then((selfDir) => {
-    engine = new SyncEngine({
-      store, credentials: ctx.credentials, logger: ctx.logger, home, profileDir, selfName: PACKAGE, selfDir, config: options,
-    })
+  const ready = realDir(dirname(fileURLToPath(import.meta.url))).then((selfDir) => {
+    engine = new SyncEngine({ store, credentials: ctx.credentials, logger: ctx.logger, home, profileDir, selfName: PACKAGE, selfDir, config: options })
     Object.defineProperty(engine, 'pluginManager', { get: () => ctx.get('pluginManager') })
     return engine
   })
@@ -68,7 +81,7 @@ export function apply(ctx, config = {}) {
   let lastAttempt = 0
   async function run(kind, input) {
     const current = await ready
-    if (kind !== 'preview') lastAttempt = Date.now()
+    if (kind === 'sync' || kind === 'merge' || kind === 'restore' || kind === 'resolve') lastAttempt = Date.now()
     return current.run(kind, input)
   }
   /** Start an operation in the background; its outcome lands in the saved state. */
@@ -83,15 +96,15 @@ export function apply(ctx, config = {}) {
     const current = await ready
     const [settings, secrets, state] = await Promise.all([store.settings(), store.secrets(), store.state()])
     const connected = settings.repo !== null && typeof secrets.token === 'string' && secrets.token !== ''
-    const interval = settings.interval * 60_000
+    const backups = await current.localBackups(settings).list()
     return {
       version: HOST_VERSION,
       connected,
       login: settings.login ?? null,
       repo: settings.repo,
       settings: {
-        interval: settings.interval, mode: settings.mode, syncSecrets: settings.syncSecrets,
-        syncSkills: settings.syncSkills, excludeSecrets: settings.excludeSecrets,
+        interval: settings.interval, mode: settings.mode, categories: settings.categories, excludeSecrets: settings.excludeSecrets,
+        backupInterval: settings.backupInterval, backupKeep: settings.backupKeep,
       },
       hasPassphrase: typeof secrets.passphrase === 'string' && secrets.passphrase !== '',
       running: current.currentKind,
@@ -99,9 +112,11 @@ export function apply(ctx, config = {}) {
       lastResult: state.lastResult ?? null,
       pendingChoice: state.pendingChoice ?? null,
       conflicts: summarize(state.conflicts ?? []),
-      nextSyncAt: connected && interval > 0 ? new Date(Math.max(Date.now(), lastAttempt + interval)).toISOString() : null,
-      backupsDir: store.backupsDir,
-      pluginDir: toPortable(current.selfDir).replace('{{DSH_SYNC_HOME}}', '~'),
+      backupDir: tildify(store.backupsDir(settings)),
+      backupDirCustom: settings.backupDir !== null,
+      backups: backups.slice(0, 50),
+      lastBackup: state.lastBackup ?? null,
+      canChooseFolder: ctx.get('directoryPicker')?.capability?.().kind === 'native',
     }
   }
 
@@ -114,6 +129,15 @@ export function apply(ctx, config = {}) {
     }
   }
 
+  async function readArchiveRequest(request) {
+    const bytes = Buffer.from(await request.arrayBuffer())
+    if (bytes.length === 0) throw new SyncError('bad-archive', 'Choose a backup file.')
+    if (bytes.length > MAX_ARCHIVE_BYTES) throw new SyncError('bad-archive', 'The file is too large.')
+    const document = readHeader(bytes)
+    const passphrase = decodeURIComponent(request.headers.get('x-sync-passphrase') ?? '')
+    return { document, passphrase }
+  }
+
   const routes = [
     ['status', 'GET', () => status()],
     ['connect', 'POST', async (request) => {
@@ -121,25 +145,27 @@ export function apply(ctx, config = {}) {
       if (current.busy) throw new SyncError('busy', 'A sync is already running.')
       const result = await current.connect(await readBody(request))
       // An empty or new repository gets its first backup at once; an existing backup waits for the user.
-      if (result.firstConnect && !result.remoteHasData) void run('sync').catch(() => {})
-      return { ...result, status: { ...await status(), running: result.firstConnect && !result.remoteHasData ? 'sync' : current.currentKind } }
+      const first = result.firstConnect && !result.remoteHasData
+      if (first) void run('sync').catch(() => {})
+      return { ...result, status: { ...await status(), running: first ? 'sync' : current.currentKind } }
     }],
     ['settings', 'POST', async (request) => {
       const body = await readBody(request)
       const patch = {}
-      for (const field of ['interval', 'mode', 'syncSecrets', 'syncSkills']) if (body[field] !== undefined) patch[field] = body[field]
+      for (const field of ['interval', 'mode', 'backupInterval', 'backupKeep', 'backupDir']) if (body[field] !== undefined) patch[field] = body[field]
+      if (body.categories !== undefined) {
+        if (body.categories === null || typeof body.categories !== 'object') throw new SyncError('bad-categories', 'Choose what to sync.')
+        patch.categories = body.categories
+      }
       if (typeof body.passphrase === 'string' && body.passphrase !== '') {
         const current = await ready
         const secrets = await store.secrets()
-        if (typeof secrets.token === 'string' && (await store.settings()).repo !== null) {
-          const remote = await current.readRemote(current.client(secrets.token), (await store.settings()).repo)
+        const settings = await store.settings()
+        if (typeof secrets.token === 'string' && secrets.token !== '' && settings.repo !== null) {
+          const remote = await current.readRemote(current.client(secrets.token), settings.repo)
           await current.checkPassphrase(body.passphrase, remote.manifest)
         }
         await store.saveSecrets({ passphrase: body.passphrase })
-        if (patch.syncSecrets === undefined) patch.syncSecrets = true
-      }
-      if (patch.syncSecrets === true && typeof body.passphrase !== 'string' && !(await status()).hasPassphrase) {
-        throw new SyncError('need-passphrase', 'Set a sync passphrase to sync API keys.')
       }
       await store.updateSettings(patch)
       return status()
@@ -148,22 +174,91 @@ export function apply(ctx, config = {}) {
     ['sync', 'POST', () => start('sync')],
     ['merge', 'POST', () => start('merge')],
     ['restore', 'POST', () => start('restore')],
+    ['resolve', 'POST', async request => start('resolve', { choice: (await readBody(request)).choice })],
     ['dismiss', 'POST', async () => {
-      // "Later": keep the backup untouched and leave automatic sync paused until a choice is made.
       const state = await store.state()
-      await store.saveState({ ...state, pendingChoice: { ...state.pendingChoice, dismissed: true } })
+      if (state.pendingChoice) await store.saveState({ ...state, pendingChoice: { ...state.pendingChoice, dismissed: true } })
       return status()
     }],
-    ['resolve', 'POST', async request => start('resolve', { choice: (await readBody(request)).choice })],
     ['disconnect', 'POST', async () => {
       const current = await ready
       if (current.busy) throw new SyncError('busy', 'A sync is already running.')
       await store.forget()
       return status()
     }],
+    ['backup', 'POST', async () => {
+      const result = await run('backup', { reason: 'manual' })
+      return { ...result, status: await status() }
+    }],
+    ['export', 'GET', async (request) => {
+      const current = await ready
+      const params = new URL(request.url).searchParams
+      const categories = parseCategories(params.get('categories') ?? '')
+      const settings = await store.settings()
+      const secrets = await store.secrets()
+      const encrypt = params.get('encrypt') === '1'
+      if (categories.secrets && !encrypt) categories.secrets = false
+      if (encrypt && !(typeof secrets.passphrase === 'string' && secrets.passphrase !== '')) {
+        throw new SyncError('need-passphrase', 'Set a sync passphrase to export API keys.')
+      }
+      const env = current.env(settings, categories)
+      env.optionalBundles = await current.optionalBundles()
+      const bytes = await packArchive(await snapshotBody(env), encrypt ? secrets.passphrase : undefined)
+      return new Response(bytes, {
+        status: 200,
+        headers: {
+          ...NO_STORE, 'content-type': 'application/octet-stream',
+          'content-disposition': `attachment; filename="dsh-backup-${stamp()}${EXTENSION}"`,
+        },
+      })
+    }],
+    ['inspect', 'POST', async (request) => {
+      const { document, passphrase } = await readArchiveRequest(request)
+      if (document.encrypted && passphrase === '') return { ...describeArchive(document, undefined), needsPassphrase: true }
+      return { ...describeArchive(document, await openArchive(document, passphrase)), needsPassphrase: false }
+    }],
+    ['import', 'POST', async (request) => {
+      const { document, passphrase } = await readArchiveRequest(request)
+      const categories = parseCategories(new URL(request.url).searchParams.get('categories') ?? '')
+      const body = await openArchive(document, passphrase)
+      return run('apply-archive', { body, categories, label: 'file' })
+    }],
+    ['restore-local', 'POST', async (request) => {
+      const current = await ready
+      const input = await readBody(request)
+      const settings = await store.settings()
+      const document = readHeader(await current.localBackups(settings).read(String(input.name ?? '')))
+      const categories = parseCategories(input.categories ?? '')
+      const secrets = await store.secrets()
+      const body = await openArchive(document, typeof input.passphrase === 'string' && input.passphrase !== '' ? input.passphrase : secrets.passphrase)
+      return run('apply-archive', { body, categories, label: input.name })
+    }],
+    ['inspect-local', 'POST', async (request) => {
+      const current = await ready
+      const input = await readBody(request)
+      const document = readHeader(await current.localBackups(await store.settings()).read(String(input.name ?? '')))
+      const secrets = await store.secrets()
+      const passphrase = typeof input.passphrase === 'string' && input.passphrase !== '' ? input.passphrase : secrets.passphrase
+      try {
+        return { ...describeArchive(document, await openArchive(document, passphrase)), needsPassphrase: false }
+      } catch (error) {
+        if (error?.code === 'archive-passphrase' || error?.code === 'wrong-passphrase') return { ...describeArchive(document, undefined), needsPassphrase: true }
+        throw error
+      }
+    }],
+    ['choose-folder', 'POST', async (request) => {
+      const picker = ctx.get('directoryPicker')?.capability?.()
+      if (picker?.kind !== 'native') throw new SyncError('no-picker', 'This computer has no folder chooser; type the path instead.')
+      const path = await picker.pick(request.signal)
+      if (path === null) return status()
+      await mkdir(path, { recursive: true })
+      await store.updateSettings({ backupDir: path })
+      return status()
+    }],
     ['reveal', 'POST', async () => {
-      await mkdir(store.backupsDir, { recursive: true })
-      await new Promise((resolve) => { execFile('/usr/bin/open', [store.backupsDir], () => resolve()) })
+      const dir = store.backupsDir(await store.settings())
+      await mkdir(dir, { recursive: true })
+      await new Promise((resolve) => { execFile('/usr/bin/open', [dir], () => resolve()) })
       return { ok: true }
     }],
   ]
@@ -174,7 +269,8 @@ export function apply(ctx, config = {}) {
       requestBody: 'buffered',
       fetch: async (request) => {
         try {
-          return json(200, await handler(request))
+          const result = await handler(request)
+          return result instanceof Response ? result : json(200, result)
         } catch (error) {
           if (!(error instanceof SyncError)) ctx.logger?.warn?.(`github-sync: ${name} failed`, error)
           return json(errorStatus(error), { error: errorBody(error) })
@@ -187,26 +283,34 @@ export function apply(ctx, config = {}) {
     sub.effect(() => sub.tools.register(createSyncTool({ status, run })), 'github-sync: tool')
   })
 
-  // Automatic sync: check every 20 s whether the chosen interval has passed since the last attempt.
+  // Every 20 s: run a GitHub sync or a local backup once its interval has passed.
   ctx.effect(() => {
     let stopped = false
     const startedAt = Date.now()
+    const tick = async () => {
+      const current = await ready
+      if (current.busy) return
+      const settings = await store.settings()
+      const state = await store.state()
+      if (settings.backupInterval > 0) {
+        const last = Date.parse(state.lastBackup ?? '') || 0
+        if (Date.now() - last >= settings.backupInterval * 60_000) {
+          await run('backup', { reason: 'auto' }).catch(error => ctx.logger?.warn?.('github-sync: automatic backup failed', error))
+          return
+        }
+      }
+      if (settings.repo === null || settings.interval === 0) return
+      // A backup made on another computer waits for Restore or Merge; automatic sync never decides that.
+      if (state.pendingChoice !== undefined) return
+      if (lastAttempt === 0) lastAttempt = Date.parse(state.lastResult?.at ?? '') || 1
+      if (Date.now() - lastAttempt < settings.interval * 60_000) return
+      const secrets = await store.secrets()
+      if (typeof secrets.token !== 'string' || secrets.token === '') return
+      await run('sync').catch(() => {})
+    }
     const timer = setInterval(() => {
       if (stopped || Date.now() - startedAt < options.startupDelayMs) return
-      void (async () => {
-        const current = await ready
-        if (current.busy) return
-        const settings = await store.settings()
-        if (settings.repo === null || settings.interval === 0) return
-        const state = await store.state()
-        // A backup made on another computer waits for Restore or Merge; automatic sync never decides that.
-        if (state.pendingChoice !== undefined) return
-        if (lastAttempt === 0) lastAttempt = Date.parse(state.lastResult?.at ?? '') || 1
-        if (Date.now() - lastAttempt < settings.interval * 60_000) return
-        const secrets = await store.secrets()
-        if (typeof secrets.token !== 'string' || secrets.token === '') return
-        await run('sync').catch(() => {})
-      })().catch(error => ctx.logger?.warn?.('github-sync: automatic sync check failed', error))
+      void tick().catch(error => ctx.logger?.warn?.('github-sync: automatic check failed', error))
     }, TICK_MS)
     timer.unref?.()
     return () => {
@@ -214,5 +318,5 @@ export function apply(ctx, config = {}) {
       clearInterval(timer)
       engine?.dispose()
     }
-  }, 'github-sync: automatic sync')
+  }, 'github-sync: automatic sync and backup')
 }

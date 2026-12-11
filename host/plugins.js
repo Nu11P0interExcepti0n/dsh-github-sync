@@ -1,14 +1,12 @@
 /**
- * Installed plugins: the profile's bundle selection and dependencies as one portable
- * JSON document, the source folders of locally linked plugins, and applying a pulled
- * document through Plugin Manager.
+ * Installed plugins as one portable JSON document, and applying a pulled document
+ * through Plugin Manager. Only plugins another computer can install the same way are
+ * listed: packages from npm or a Git repository, and the optional bundles DSH ships.
+ * Plugins installed from a local folder stay on their own computer.
  */
 import { execFile } from 'node:child_process'
-import { readdir, readFile, realpath } from 'node:fs/promises'
+import { readFile, realpath } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { fromPortable, isDirectory, lstatOptional, safeName, toPortable } from './paths.js'
-
-const IGNORED = new Set(['.git', 'node_modules', '.DS_Store'])
 
 export function run(command, args, { cwd, timeout = 60_000, signal } = {}) {
   return new Promise((resolvePromise) => {
@@ -21,102 +19,40 @@ export function run(command, args, { cwd, timeout = 60_000, signal } = {}) {
   })
 }
 
-async function readProfileManifest(profileDir) {
-  return JSON.parse(await readFile(join(profileDir, 'package.json'), 'utf8'))
-}
+/** A dependency spec installed from this computer's disk rather than a repository. */
+export const isLocalSpec = spec => /^(link|file|portal|workspace):/u.test(spec) || spec.startsWith('/') || spec.startsWith('.')
 
-const stripUserInfo = url => url.replace(/^(https?:\/\/)[^/@]+@/u, '$1')
-
-async function gitRemote(dir) {
-  const result = await run('git', ['-C', dir, 'remote', 'get-url', 'origin'], { timeout: 10_000 })
-  return result.ok ? stripUserInfo(result.stdout.trim()) || undefined : undefined
-}
-
-/** The profile's plugins, without this plugin itself, in a form two machines compare equal. */
-export async function readPluginState(profileDir, selfName) {
-  const manifest = await readProfileManifest(profileDir)
-  const bundles = [...new Set(manifest.dsh?.profile?.bundles ?? [])].filter(name => name !== selfName).sort()
-  const dependencies = {}
-  for (const name of Object.keys(manifest.dependencies ?? {}).sort()) {
-    if (name === selfName) continue
-    let spec = String(manifest.dependencies[name])
-    if (spec.startsWith('link:') || spec.startsWith('file:')) spec = `link:${resolve(profileDir, spec.slice(5))}`
-    const entry = { spec: toPortable(spec) }
-    if (spec.startsWith('link:')) {
-      const git = await gitRemote(spec.slice(5))
-      if (git !== undefined) entry.git = git
-    }
-    dependencies[name] = entry
+/** Optional bundles the installation ships, or null when Plugin Manager cannot list them. */
+export async function optionalBundles(pluginManager) {
+  if (pluginManager === undefined) return null
+  try {
+    const bundles = await pluginManager.listBundles()
+    return new Set(bundles.filter(b => b.optional === true && b.availability === 'installation').map(b => b.name))
+  } catch {
+    return null
   }
-  return { version: 1, bundles, dependencies }
-}
-
-/** Source folders to sync: every linked plugin plus this plugin, keyed by a folder-safe name. */
-export async function localPluginRoots(profileDir, selfName, selfDir) {
-  const roots = new Map()
-  // An installed copy of this plugin lives in the profile's packages; only a local checkout is source worth syncing.
-  if (!selfDir.split('/').includes('node_modules')) {
-    roots.set(safeName(selfName), { name: selfName, dir: selfDir, git: await gitRemote(selfDir) })
-  }
-  const manifest = await readProfileManifest(profileDir).catch(() => ({}))
-  for (const [name, spec] of Object.entries(manifest.dependencies ?? {})) {
-    if (name === selfName || !String(spec).startsWith('link:')) continue
-    const dir = resolve(profileDir, String(spec).slice(5))
-    if (await isDirectory(dir)) roots.set(safeName(name), { name, dir, git: await gitRemote(dir) })
-  }
-  return roots
-}
-
-/** Files of one plugin folder: Git's tracked and unignored files when it is a repository. */
-export async function listPluginFiles(dir, maxFileBytes) {
-  const listed = await run('git', ['-C', dir, 'ls-files', '-co', '--exclude-standard', '-z'], { timeout: 20_000 })
-  let candidates
-  if (listed.ok) {
-    candidates = listed.stdout.split('\0').filter(Boolean)
-  } else {
-    candidates = []
-    const walk = async (rel) => {
-      for (const entry of await readdir(join(dir, rel), { withFileTypes: true })) {
-        if (IGNORED.has(entry.name) || entry.name.endsWith('.sync-tmp')) continue
-        const child = rel === '' ? entry.name : `${rel}/${entry.name}`
-        if (entry.isDirectory()) await walk(child)
-        else if (entry.isFile()) candidates.push(child)
-      }
-    }
-    await walk('')
-  }
-  const files = []
-  for (const rel of candidates) {
-    if (rel.split('/').some(part => IGNORED.has(part)) || rel.endsWith('.sync-tmp')) continue
-    const info = await lstatOptional(join(dir, rel))
-    if (info === undefined || !info.isFile() || info.size > maxFileBytes) continue
-    files.push({ rel, executable: (info.mode & 0o111) !== 0 })
-  }
-  return files
 }
 
 /**
- * Both computers' plugins, for a first merge: every bundle either side selects and every
- * dependency either side installs. Where both install the same package differently, GitHub's spec wins.
+ * The profile's syncable plugins, in a form two machines compare equal.
+ * @param optional - names of shipped optional bundles; null keeps only installed packages.
  */
-export function unionPluginState(local, remote) {
-  return {
-    version: 1,
-    bundles: [...new Set([...(local.bundles ?? []), ...(remote.bundles ?? [])])].sort(),
-    dependencies: Object.fromEntries(Object.entries({ ...local.dependencies, ...remote.dependencies }).sort(([a], [b]) => a.localeCompare(b))),
+export async function readPluginState(profileDir, selfName, optional) {
+  const manifest = JSON.parse(await readFile(join(profileDir, 'package.json'), 'utf8'))
+  const dependencies = {}
+  for (const name of Object.keys(manifest.dependencies ?? {}).sort()) {
+    const spec = String(manifest.dependencies[name])
+    if (name === selfName || isLocalSpec(spec)) continue
+    dependencies[name] = { spec }
   }
-}
-
-/** Clone a missing local plugin folder from its recorded remote, so it keeps its Git history. */
-export async function cloneIfMissing(dir, git, signal) {
-  if (git === undefined || await lstatOptional(dir) !== undefined) return false
-  const result = await run('git', ['clone', '--quiet', git, dir], { timeout: 120_000, signal })
-  return result.ok
+  const bundles = [...new Set(manifest.dsh?.profile?.bundles ?? [])]
+    .filter(name => dependencies[name] !== undefined || optional?.has(name) === true)
+    .sort()
+  return { version: 2, bundles, dependencies }
 }
 
 function installSpec(name, spec) {
-  if (spec.startsWith('link:') || spec.startsWith('file:')) return resolve(spec.slice(5))
-  if (/^(git\+|git:|github:|https?:|ssh:)/u.test(spec)) return spec
+  if (/^(git\+|git:|github:|gitlab:|bitbucket:|https?:|ssh:)/u.test(spec)) return spec
   return `${name}@${spec}`
 }
 
@@ -129,14 +65,14 @@ function problem(result) {
 }
 
 /**
- * Make this profile's plugins match a pulled document.
- * @returns warnings; an empty list means every step succeeded.
+ * Make this profile's plugins match a document.
+ * @param additive - install and enable what the document lists, but remove and disable nothing (imports, first merge).
+ * @returns structured warnings; an empty list means every step succeeded.
  */
-export async function applyPluginState({ pluginManager, profileDir, selfName, target, logger }) {
+export async function applyPluginState({ pluginManager, profileDir, selfName, target, additive = false, logger }) {
   if (pluginManager === undefined) return [{ code: 'no-plugin-manager', name: '', detail: '' }]
   const warnings = []
-  const step = async (label, action) => {
-    const [code, name] = label.split(' ')
+  const step = async (code, name, action) => {
     try {
       const reason = problem(await action())
       if (reason !== undefined) warnings.push({ code: `plugin-${code}`, name, detail: String(reason).slice(0, 300) })
@@ -144,37 +80,54 @@ export async function applyPluginState({ pluginManager, profileDir, selfName, ta
       warnings.push({ code: `plugin-${code}`, name, detail: (error instanceof Error ? error.message : String(error)).slice(0, 300) })
     }
   }
-  const local = await readPluginState(profileDir, selfName)
+  const optional = await optionalBundles(pluginManager)
+  const local = await readPluginState(profileDir, selfName, optional)
   const wanted = target.dependencies ?? {}
   const selected = new Set(target.bundles ?? [])
-  for (const name of Object.keys(local.dependencies)) {
-    if (wanted[name] === undefined) {
-      logger?.info?.('github-sync: removing plugin', name)
-      await step(`remove ${name}`, () => pluginManager.removeBundle(name))
+  if (!additive) {
+    for (const name of Object.keys(local.dependencies)) {
+      if (wanted[name] === undefined) {
+        logger?.info?.('github-sync: removing plugin', name)
+        await step('remove', name, () => pluginManager.removeBundle(name))
+      }
     }
   }
   for (const [name, entry] of Object.entries(wanted)) {
-    if (name === selfName || typeof entry?.spec !== 'string') continue
-    const spec = fromPortable(entry.spec)
+    if (name === selfName || typeof entry?.spec !== 'string' || isLocalSpec(entry.spec)) continue
     const current = local.dependencies[name]
-    if (current !== undefined && fromPortable(current.spec) === spec) continue
-    if (spec.startsWith('link:') && !await isDirectory(resolve(spec.slice(5)))) {
-      warnings.push({ code: 'plugin-folder-missing', name, detail: spec.slice(5) })
-      continue
-    }
-    if (current !== undefined) await step(`remove ${name}`, () => pluginManager.removeBundle(name))
+    if (current !== undefined && (current.spec === entry.spec || additive)) continue
+    if (current !== undefined) await step('remove', name, () => pluginManager.removeBundle(name))
     logger?.info?.('github-sync: installing plugin', name)
-    await step(`install ${name}`, () => pluginManager.installBundle(installSpec(name, spec), { enabled: selected.has(name) }))
+    await step('install', name, () => pluginManager.installBundle(installSpec(name, entry.spec), { enabled: selected.has(name) }))
   }
-  const after = await readPluginState(profileDir, selfName)
-  const now = new Set(after.bundles)
+  const now = new Set((await readPluginState(profileDir, selfName, optional)).bundles)
   for (const name of selected) {
-    if (!now.has(name)) await step(`enable ${name}`, () => pluginManager.setBundleEnabled(name, true))
+    // An optional bundle this installation does not ship cannot be enabled here.
+    if (now.has(name) || (wanted[name] === undefined && optional !== null && !optional.has(name))) continue
+    await step('enable', name, () => pluginManager.setBundleEnabled(name, true))
   }
-  for (const name of now) {
-    if (!selected.has(name)) await step(`disable ${name}`, () => pluginManager.setBundleEnabled(name, false))
+  if (!additive) {
+    for (const name of now) {
+      if (!selected.has(name)) await step('disable', name, () => pluginManager.setBundleEnabled(name, false))
+    }
   }
   return warnings
+}
+
+/** Both documents' plugins: every bundle either selects and every package either installs. */
+export function unionPluginState(local, remote) {
+  return {
+    version: 2,
+    bundles: [...new Set([...(local.bundles ?? []), ...(remote.bundles ?? [])])].sort(),
+    dependencies: Object.fromEntries(Object.entries({ ...local.dependencies, ...remote.dependencies })
+      .filter(([, entry]) => typeof entry?.spec === 'string' && !isLocalSpec(entry.spec))
+      .sort(([a], [b]) => a.localeCompare(b))),
+  }
+}
+
+/** The plugin names a document would install or enable, for showing before an import. */
+export function pluginNames(state) {
+  return [...new Set([...Object.keys(state?.dependencies ?? {}), ...(state?.bundles ?? [])])].sort()
 }
 
 export async function realDir(path) {

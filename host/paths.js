@@ -1,5 +1,5 @@
 /** Locations, home-relative path portability and careful file writes. */
-import { copyFile, lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { createHash, randomBytes } from 'node:crypto'
@@ -14,6 +14,8 @@ export function dshHome() {
 
 export const toPortable = text => text.split(`${HOME}/`).join(`${HOME_MARKER}/`)
 export const fromPortable = text => text.split(`${HOME_MARKER}/`).join(`${HOME}/`)
+/** A path for display, with the home folder as `~`. */
+export const tildify = path => (path === HOME ? '~' : path.startsWith(`${HOME}/`) ? `~${path.slice(HOME.length)}` : path)
 
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 
@@ -68,75 +70,12 @@ export function joinInside(root, rel) {
   return target
 }
 
-export const safeName = pkg => pkg.replace(/^@/u, '').replace(/\//gu, '__')
-
-/** Copies of local files this plugin overwrote or removed, one folder per sync. */
-export class Backups {
-  constructor(root, keep = 20) {
-    this.root = root
-    this.keep = keep
-    this.dir = undefined
-    this.used = false
-  }
-
-  target(path) {
-    if (this.dir === undefined) {
-      const stamp = new Date().toISOString().replace(/[:.]/gu, '-')
-      this.dir = join(this.root, `${stamp}-${randomBytes(2).toString('hex')}`)
-    }
-    const rel = path.startsWith(`${HOME}/`) ? join('home', path.slice(HOME.length + 1)) : join('root', path.replace(/^\/+/u, ''))
-    return join(this.dir, rel)
-  }
-
-  /** Copy a file before it is overwritten. */
-  async save(path) {
-    const info = await lstatOptional(path)
-    if (info === undefined || !info.isFile()) return
-    await mkdir(this.root, { recursive: true, mode: 0o700 })
-    const target = this.target(path)
-    await mkdir(dirname(target), { recursive: true })
-    await copyFile(path, target)
-    this.used = true
-  }
-
-  /** Move a file or folder out of the way instead of deleting it. */
-  async remove(path) {
-    const info = await lstatOptional(path)
-    if (info === undefined) return
-    await mkdir(this.root, { recursive: true, mode: 0o700 })
-    const target = this.target(path)
-    await mkdir(dirname(target), { recursive: true })
-    try {
-      await rename(path, target)
-    } catch (error) {
-      if (error?.code !== 'EXDEV') throw error
-      if (info.isDirectory()) await copyDirectory(path, target)
-      else await copyFile(path, target)
-      await rm(path, { recursive: true, force: true })
-    }
-    this.used = true
-  }
-
-  /** Keep only the newest sync folders. */
-  async prune() {
-    let names
-    try { names = (await readdir(this.root)).sort() } catch { return }
-    for (const name of names.slice(0, Math.max(0, names.length - this.keep))) {
-      await rm(join(this.root, name), { recursive: true, force: true }).catch(() => {})
-    }
-  }
-}
-
-async function copyDirectory(from, to) {
-  await mkdir(to, { recursive: true })
-  for (const entry of await readdir(from, { withFileTypes: true })) {
-    const source = join(from, entry.name)
-    const target = join(to, entry.name)
-    if (entry.isDirectory()) await copyDirectory(source, target)
-    else if (entry.isFile()) await copyFile(source, target)
-  }
-}
-
 export async function isDirectory(path) {
   try { return (await stat(path)).isDirectory() } catch { return false }
+}
+
+/** Local time as YYYYMMDD-HHMMSS, for file names. */
+export function stamp(date = new Date()) {
+  const pad = n => String(n).padStart(2, '0')
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
 }

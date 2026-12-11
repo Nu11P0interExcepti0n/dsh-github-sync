@@ -22,6 +22,30 @@ async function api(name, body) {
   return data
 }
 
+/** POST a file's bytes; an archive passphrase travels in a header, never in the URL. */
+async function apiBytes(path, file, passphrase) {
+  let response
+  try {
+    response = await fetch(`${ROUTE}/${path}`, {
+      method: 'POST', cache: 'no-store', body: file,
+      headers: { 'content-type': 'application/octet-stream', ...(passphrase ? { 'x-sync-passphrase': encodeURIComponent(passphrase) } : {}) },
+    })
+  } catch (error) {
+    throw Object.assign(new Error(error instanceof Error ? error.message : String(error)), { code: 'failed' })
+  }
+  let data = null
+  try { data = await response.json() } catch { /* empty body */ }
+  if (!response.ok) throw Object.assign(new Error(data?.error?.message ?? `HTTP ${String(response.status)}`), { code: data?.error?.code ?? 'failed' })
+  return data
+}
+
+function formatSize(bytes) {
+  if (!Number.isFinite(bytes)) return ''
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
 /** Status shared by every mounted view: polls fast while a sync runs, slowly otherwise. */
 const statusStore = {
   value: undefined,
@@ -57,7 +81,7 @@ const statusStore = {
   schedule() {
     clearTimeout(this.timer)
     if (this.listeners.size === 0) return
-    const delay = this.value?.running ? 1500 : 15_000
+    const delay = this.value?.running && this.value.running !== 'preview' ? 1500 : 15_000
     this.timer = setTimeout(() => { void this.refresh() }, delay)
   },
   subscribe(listener) {
@@ -92,16 +116,17 @@ function flattenDict(dict, prefix = '', out = {}) {
   return out
 }
 
-function formatTime(iso) {
+/** HH:MM today, else M/D HH:MM (with the year when it differs); `full` always shows the date. */
+function formatTime(iso, full = false) {
   if (typeof iso !== 'string') return ''
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''
   const now = new Date()
   const pad = n => String(n).padStart(2, '0')
   const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`
-  if (date.toDateString() === now.toDateString()) return time
+  if (!full && date.toDateString() === now.toDateString()) return time
   const day = `${date.getMonth() + 1}/${date.getDate()}`
-  return date.getFullYear() === now.getFullYear() ? `${day} ${time}` : `${date.getFullYear()}/${day} ${time}`
+  return date.getFullYear() === now.getFullYear() && !full ? `${day} ${time}` : `${date.getFullYear()}/${day} ${time}`
 }
 
 /** Translated text for an error code; unknown codes show the Host's message. */

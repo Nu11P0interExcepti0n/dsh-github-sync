@@ -1,42 +1,46 @@
 /**
- * Apply pulled items in dependency order: plugin sources (cloning a missing folder
- * first), other files, secrets, installed plugins, and the profile patch last because
- * writing it recomposes the profile.
+ * Apply pulled items in dependency order: files, secrets, installed plugins, and the
+ * profile patch last because writing it recomposes the profile.
  */
+import { rm } from 'node:fs/promises'
 import { PLUGINS_FILE, PROFILE_PATCH, assertPlainPath, decodeRemote, locate } from './items.js'
-import { fromPortable, lstatOptional, writeAtomic } from './paths.js'
-import { applyPluginState, cloneIfMissing } from './plugins.js'
+import { writeAtomic } from './paths.js'
+import { applyPluginState } from './plugins.js'
 import { applySecretItems } from './secrets.js'
 
-const rank = key => (key === PROFILE_PATCH ? 4 : key === PLUGINS_FILE ? 3 : key.startsWith('secret:') ? 2 : key.startsWith('plugins/local/') ? 0 : 1)
+const rank = key => (key === PROFILE_PATCH ? 4 : key === PLUGINS_FILE ? 3 : key.startsWith('secret:') ? 2 : 1)
 
 const message = error => (error instanceof Error ? error.message : String(error))
 
-export async function applyPulls(engine, gh, repo, { actions, remote, remoteSecrets, env, manifest, backups }) {
+/**
+ * @param {object} source - where pulled content comes from: `readFile(key)` gives bytes as stored,
+ *   `fileMode(key)` the Git mode, `secrets` the decrypted secret values, `plugins(key)` the plugin document.
+ */
+export async function applyPulls(engine, { actions, source, env }) {
   const failed = []
   const warnings = []
   const pulls = actions.filter(a => a.action === 'pull' || a.action === 'delete-local' || a.action === 'apply')
     .sort((a, b) => rank(a.key) - rank(b.key))
-  const cloned = new Set()
   const secretChanges = new Map()
   const secretKeys = []
 
-  for (const { key, action, state } of pulls) {
+  for (const { key, action, state, additive } of pulls) {
     if (engine.controller.signal.aborted) { failed.push(key); continue }
+    if (action === 'apply' && key !== PLUGINS_FILE) continue
     if (key.startsWith('secret:')) {
       const id = key.slice(7)
-      if (action === 'pull' && typeof remoteSecrets[id] !== 'string') {
+      if (action === 'pull' && typeof source.secrets[id] !== 'string') {
         failed.push(key)
         warnings.push({ code: 'secret-missing', key, detail: '' })
         continue
       }
-      secretChanges.set(id, action === 'pull' ? remoteSecrets[id] : undefined)
+      secretChanges.set(id, action === 'pull' ? source.secrets[id] : undefined)
       secretKeys.push(key)
       continue
     }
     if (secretChanges.size > 0) await flushSecrets()
     try {
-      if (key === PLUGINS_FILE) await pullPlugins(key, state)
+      if (key === PLUGINS_FILE) await pullPlugins(state ?? await source.plugins(key), additive === true)
       else await pullFile(key, action)
     } catch (error) {
       failed.push(key)
@@ -49,7 +53,7 @@ export async function applyPulls(engine, gh, repo, { actions, remote, remoteSecr
 
   async function flushSecrets() {
     try {
-      await applySecretItems({ credentials: engine.credentials, home: env.home, changes: secretChanges, backups })
+      await applySecretItems({ credentials: engine.credentials, home: env.home, changes: secretChanges })
     } catch (error) {
       failed.push(...secretKeys)
       warnings.push({ code: 'secrets-failed', key: '', detail: message(error).slice(0, 300) })
@@ -61,34 +65,23 @@ export async function applyPulls(engine, gh, repo, { actions, remote, remoteSecr
   async function pullFile(key, action) {
     const where = locate(key, env)
     if (where === undefined || where.special !== undefined) throw new Error('not a file this plugin manages')
-    if (where.plugin !== undefined && !cloned.has(where.plugin)) {
-      cloned.add(where.plugin)
-      const git = manifest?.plugins?.[where.plugin]?.git
-      if (await lstatOptional(where.root) === undefined && git !== undefined && await cloneIfMissing(where.root, git, engine.controller.signal)) {
-        engine.logger?.info?.('github-sync: cloned', git, 'into', where.root)
-      }
-    }
     await assertPlainPath(where.root, where.path)
+    // A local backup of everything this run may change was taken before any write.
     if (action === 'delete-local') {
-      await backups.remove(where.path)
+      await rm(where.path, { force: true })
       return
     }
-    const entry = remote.get(key)
-    const bytes = decodeRemote(key, await gh.blob(repo, entry.sha))
-    await backups.save(where.path)
-    await writeAtomic(where.path, bytes, { executable: entry.mode === '100755' })
+    const bytes = decodeRemote(key, await source.readFile(key))
+    await writeAtomic(where.path, bytes, { executable: source.fileMode(key) === '100755' })
   }
 
-  async function pullPlugins(key, given) {
-    const target = given !== undefined ? structuredClone(given) : JSON.parse((await gh.blob(repo, remote.get(key).sha)).toString('utf8'))
-    for (const entry of Object.values(target.dependencies ?? {})) {
-      if (typeof entry?.spec === 'string') entry.spec = fromPortable(entry.spec)
-    }
+  async function pullPlugins(target, additive) {
     const problems = await applyPluginState({
-      pluginManager: engine.pluginManager, profileDir: env.profileDir, selfName: env.selfName, target, logger: engine.logger,
+      pluginManager: engine.pluginManager, profileDir: env.profileDir, selfName: env.selfName,
+      target: structuredClone(target), additive, logger: engine.logger,
     })
     if (problems.length > 0) {
-      failed.push(key)
+      failed.push(PLUGINS_FILE)
       warnings.push(...problems)
     }
   }

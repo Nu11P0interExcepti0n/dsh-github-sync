@@ -1,9 +1,12 @@
-/** Connection setup and one-at-a-time operations against the backup repository. */
+/** Connection setup and one-at-a-time operations: GitHub sync, local backups, export and import. */
 import { KDF, checkValue, deriveKeys, newSalt } from './crypto.js'
 import { SyncError, failure } from './errors.js'
 import { GitHub, GitHubError } from './github.js'
 import { MANIFEST } from './items.js'
 import { runOnce } from './run.js'
+import { LocalBackups, snapshotBody } from './archive.js'
+import { applyArchive } from './restore.js'
+import { optionalBundles } from './plugins.js'
 import { parseRepo, repoKey } from './store.js'
 
 export { SyncError }
@@ -23,6 +26,34 @@ export class SyncEngine {
 
   dispose() {
     this.controller.abort()
+  }
+
+  /** What collectLocal and the pull step need to find items on this machine. */
+  env(settings, categories = settings.categories) {
+    return {
+      home: this.home, profileDir: this.profileDir, selfName: this.selfName, selfDir: this.selfDir, settings,
+      categories, maxFileBytes: this.config.maxFileBytes, excludeSecrets: settings.excludeSecrets,
+    }
+  }
+
+  optionalBundles() {
+    return optionalBundles(this.pluginManager)
+  }
+
+  localBackups(settings) {
+    return new LocalBackups(this.store.backupsDir(settings))
+  }
+
+  /** A full local backup (every category) before a sync, restore or import writes to this machine. */
+  async backupBeforeChange(settings, reason = 'before-sync') {
+    const secrets = await this.store.secrets()
+    const env = this.env(settings, { settings: true, secrets: true, skills: true, plugins: true })
+    env.optionalBundles = await this.optionalBundles()
+    const body = await snapshotBody(env)
+    const name = await this.localBackups(settings).create(body, secrets.passphrase, reason, settings.backupKeep)
+    const state = await this.store.state()
+    await this.store.saveState({ ...state, lastBackup: new Date().toISOString() })
+    return name
   }
 
   client(token) {
@@ -58,7 +89,7 @@ export class SyncEngine {
 
   async checkPassphrase(passphrase, manifest) {
     const crypto = manifest?.crypto
-    if (crypto === undefined) return { salt: newSalt(), kdf: KDF }
+    if (crypto === undefined || crypto === null) return { salt: newSalt(), kdf: KDF }
     const keys = await this.keysFor(passphrase, crypto)
     if (checkValue(keys) !== crypto.check) {
       throw new SyncError('wrong-passphrase', 'The sync passphrase does not match the one this backup was made with.')
@@ -89,8 +120,8 @@ export class SyncEngine {
     if (info.private !== true) throw new SyncError('public-repo', 'The backup repository must be private.')
     repo.branch = info.default_branch || 'main'
     const remote = await this.readRemote(gh, repo)
-    const newPhrase = typeof passphrase === 'string' && passphrase !== ''
-    const phrase = newPhrase ? passphrase : typeof saved.passphrase === 'string' ? saved.passphrase : ''
+    const phrase = typeof passphrase === 'string' && passphrase !== '' ? passphrase
+      : typeof saved.passphrase === 'string' ? saved.passphrase : ''
     const remoteHasSecrets = Object.keys(remote.manifest?.secrets ?? {}).length > 0
     if (phrase === '' && remoteHasSecrets) {
       throw new SyncError('need-passphrase', 'This backup holds encrypted API keys; enter its sync passphrase.')
@@ -100,17 +131,14 @@ export class SyncEngine {
     const state = await this.store.state()
     const sameRepo = before.repo !== null && repoKey(before.repo) === repoKey(repo)
     await this.store.saveSecrets({ token, passphrase: phrase })
-    await this.store.updateSettings({
-      repo, login: user.login,
-      syncSecrets: phrase === '' ? false : sameRepo && !newPhrase ? before.syncSecrets : true,
-    })
+    await this.store.updateSettings({ repo, login: user.login })
     const neverSynced = !sameRepo || state.lastSync === undefined
     if (neverSynced) {
       // A backup made elsewhere waits for the user to choose Restore or Merge before any automatic sync.
       const pendingChoice = remote.manifest === null ? undefined : {
         updatedAt: remote.manifest.updatedAt ?? null, updatedBy: remote.manifest.updatedBy ?? null,
       }
-      await this.store.saveState(pendingChoice === undefined ? {} : { pendingChoice })
+      await this.store.saveState({ lastBackup: state.lastBackup, ...(pendingChoice === undefined ? {} : { pendingChoice }) })
     }
     return {
       login: user.login, repo, created,
@@ -121,7 +149,7 @@ export class SyncEngine {
     }
   }
 
-  /** Run one operation; only one runs at a time. */
+  /** Run one operation; only one runs at a time. Kinds: preview, sync, merge, restore, resolve, backup, apply-archive. */
   run(kind, options = {}) {
     if (this.current !== undefined) return Promise.reject(new SyncError('busy', 'A sync is already running.'))
     this.currentKind = kind
@@ -130,6 +158,8 @@ export class SyncEngine {
   }
 
   async execute(kind, options) {
+    if (kind === 'backup') return this.backupNow(options.reason ?? 'manual')
+    if (kind === 'apply-archive') return this.applyArchiveRun(options)
     for (let attempt = 0; ; attempt += 1) {
       try {
         return await runOnce(this, kind, options)
@@ -143,5 +173,26 @@ export class SyncEngine {
         throw error
       }
     }
+  }
+
+  async backupNow(reason) {
+    const settings = await this.store.settings()
+    const name = await this.backupBeforeChange(settings, reason)
+    return { ok: true, kind: 'backup', name, at: new Date().toISOString() }
+  }
+
+  /** Import a file or restore a local version: back up first, then write the archive's items. */
+  async applyArchiveRun({ body, categories, label }) {
+    const settings = await this.store.settings()
+    const backupName = await this.backupBeforeChange(settings, 'before-import')
+    const env = this.env(settings, categories)
+    const { warnings, applied } = await applyArchive(this, { body, env, categories })
+    const result = {
+      ok: true, kind: 'import', label, at: new Date().toISOString(), applied, warnings, backupName,
+      reloadSuggested: applied.some(item => item.kind === 'plugins' || item.kind === 'profile-patch'),
+    }
+    const state = await this.store.state()
+    await this.store.saveState({ ...state, lastResult: result })
+    return result
   }
 }

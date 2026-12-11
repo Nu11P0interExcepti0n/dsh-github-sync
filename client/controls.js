@@ -1,21 +1,21 @@
-// Fragment of client.js: small controls copied in spirit from the host settings rows.
+// Fragment of client.js: small controls following the host settings rows and dialogs.
 const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new'
+const CATEGORY_IDS = ['settings', 'secrets', 'skills', 'plugins']
 
 function Row({ title, desc, descState, strong, stack, live, children }) {
   return h('div', { className: 'dgs-row', 'data-stack': stack ? '' : undefined },
     h('div', { className: 'dgs-text' },
       h('div', { className: 'dgs-title', 'data-strong': strong ? '' : undefined }, title),
       desc !== undefined && desc !== null && desc !== '' && h('div', {
-        className: 'dgs-desc', 'data-error': descState === 'error' ? '' : undefined, 'data-ok': descState === 'ok' ? '' : undefined,
-        'aria-live': live ? 'polite' : undefined,
+        className: 'dgs-desc', 'data-error': descState === 'error' ? '' : undefined, 'aria-live': live ? 'polite' : undefined,
       }, desc)),
-    children)
+    children !== undefined && children !== null && children !== false && h('div', { className: 'dgs-actions' }, children))
 }
 
 function Segmented({ label, value, options, onChange, disabled }) {
   return h('div', { className: 'dgs-seg', role: 'group', 'aria-label': label },
     options.map(option => h('button', {
-      key: String(option.value), type: 'button', disabled,
+      key: String(option.value), type: 'button', disabled: disabled || option.disabled,
       'aria-pressed': option.value === value, onClick: () => { if (option.value !== value) onChange(option.value) },
     }, option.label)))
 }
@@ -29,20 +29,61 @@ const LinkButton = React.forwardRef(function LinkButton({ children, onClick, dis
 
 /** tone: 'warn' for decisions waiting on the user, otherwise neutral; error for failures. */
 function Alert({ error, tone, children }) {
-  return h('div', {
-    className: 'dgs-alert', 'data-tone': error ? 'error' : tone ?? 'info', role: error ? 'alert' : 'status',
-  }, children)
+  return h('div', { className: 'dgs-alert', 'data-tone': error ? 'error' : tone ?? 'info', role: error ? 'alert' : 'status' }, children)
 }
 
-function ItemList({ t, groups }) {
-  const sections = [
-    ['previewPush', groups.push], ['previewPull', groups.pull], ['previewDeleteRemote', groups.deleteRemote],
-    ['previewDeleteLocal', groups.deleteLocal], ['previewConflicts', groups.conflicts],
-  ].filter(([, items]) => Array.isArray(items) && items.length > 0)
-  if (sections.length === 0) return h('div', { className: 'dgs-desc', 'data-ok': '' }, t('previewEmpty'))
-  return h('div', { className: 'dgs-panel' }, sections.map(([key, items]) => h(React.Fragment, { key },
-    h('div', { className: 'dgs-group' }, t(key)),
+/**
+ * A dialog over the settings panel: title, body and a footer, like the host's confirmation
+ * dialogs. It traps Tab, closes on Escape or a click on the mask, and returns focus on close.
+ */
+function Modal({ title, onClose, footer, children, wide }) {
+  const panel = React.useRef(null)
+  const titleId = useId()
+  React.useEffect(() => {
+    const opener = document.activeElement
+    const node = panel.current
+    const first = node?.querySelector('[data-autofocus]') ?? node?.querySelector('button, input, [tabindex]:not([tabindex="-1"])')
+    first?.focus()
+    return () => { if (opener instanceof HTMLElement) opener.focus({ preventScroll: true }) }
+  }, [])
+  // The settings panel's modal layer listens on document: it closes on Escape and pulls Tab focus
+  // back into itself. Both keys stop here so this dialog, stacked above it, keeps them.
+  const onKeyDown = (event) => {
+    if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); onClose(); return }
+    if (event.key !== 'Tab') return
+    event.stopPropagation()
+    const focusable = [...(panel.current?.querySelectorAll('button:not(:disabled), input:not(:disabled), a[href]') ?? [])]
+    if (focusable.length === 0) { event.preventDefault(); return }
+    const [first, last] = [focusable[0], focusable[focusable.length - 1]]
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+  }
+  return createPortal(h('div', { className: 'dgs-overlay', role: 'presentation', onKeyDown },
+    h('div', { className: 'dgs-mask', 'aria-hidden': true, onClick: onClose }),
+    h('div', { ref: panel, className: 'dgs-modal', 'data-wide': wide ? '' : undefined, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId },
+      h('div', { className: 'dgs-modal-title', id: titleId }, title),
+      h('div', { className: 'dgs-modal-body' }, children),
+      h('div', { className: 'dgs-modal-footer' }, footer))), document.body)
+}
+
+/** Grouped item list of a sync plan or an archive's contents. */
+function ItemGroups({ t, groups }) {
+  const sections = groups.filter(([, items]) => Array.isArray(items) && items.length > 0)
+  return h('div', { className: 'dgs-groups' }, sections.map(([label, items]) => h('div', { key: label, className: 'dgs-group-block' },
+    h('div', { className: 'dgs-group' }, label),
     h('ul', { className: 'dgs-list' }, items.map(item => h('li', { key: `${item.kind}:${item.name}` }, itemText(t, item)))))))
+}
+
+/** Checkboxes for the four categories; `available` limits the choice to what a backup holds. */
+function CategoryPicker({ t, value, onChange, available, notes = {} }) {
+  return h('div', { className: 'dgs-checks', role: 'group' }, CATEGORY_IDS.map((id) => {
+    const enabled = available === undefined || available.includes(id)
+    return h('label', { key: id, className: 'dgs-check', 'data-disabled': enabled ? undefined : '' },
+      h('input', { type: 'checkbox', checked: enabled && value[id] === true, disabled: !enabled, onChange: e => onChange({ ...value, [id]: e.target.checked }) }),
+      h('span', { className: 'dgs-check-text' },
+        h('span', null, t(`category.${id}`)),
+        h('span', { className: 'dgs-desc' }, notes[id] ?? t(`category.${id}Hint`))))
+  }))
 }
 
 function ConnectForm({ t, status, onDone, onCancel }) {
@@ -80,21 +121,21 @@ function ConnectForm({ t, status, onDone, onCancel }) {
     className: 'dgs-panel', onSubmit: submit,
     onKeyDown: (event) => { if (event.key === 'Escape' && !busy) { event.stopPropagation(); onCancel() } },
   },
-    field(ids.token, t('tokenLabel'), tokenHint, h('input', {
-      id: ids.token, className: 'dgs-input', type: 'password', autoComplete: 'off', spellCheck: false, value: token,
-      placeholder: connected ? t('tokenSaved') : 'github_pat_…', onChange: e => setToken(e.target.value), autoFocus: true,
-    })),
-    field(ids.repo, t('repoLabel'), t('repoHint', { login: status?.login ?? 'you' }), h('input', {
-      id: ids.repo, className: 'dgs-input', type: 'text', autoComplete: 'off', spellCheck: false, value: repo,
-      placeholder: t('repoPlaceholder'), onChange: e => setRepo(e.target.value),
-    })),
-    field(ids.pass, t('passLabel'), passHint, h('input', {
-      id: ids.pass, className: 'dgs-input', type: 'password', autoComplete: 'new-password', value: passphrase,
-      placeholder: status?.hasPassphrase ? t('passSaved') : '', onChange: e => setPassphrase(e.target.value),
-    })),
-    error !== null && h('div', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error)),
-    h('div', { className: 'dgs-form-actions' },
-      h('button', { type: 'button', className: 'dgs-link', onClick: onCancel, disabled: busy }, t('cancel')),
-      h('button', { type: 'submit', className: 'dgs-btn', disabled: busy || (!connected && token.trim() === '') },
-        busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), busy ? t('saving') : t('save'))))
+  field(ids.token, t('tokenLabel'), tokenHint, h('input', {
+    id: ids.token, className: 'dgs-input', type: 'password', autoComplete: 'off', spellCheck: false, value: token,
+    placeholder: connected ? t('tokenSaved') : 'github_pat_…', onChange: e => setToken(e.target.value), autoFocus: true,
+  })),
+  field(ids.repo, t('repoLabel'), t('repoHint', { login: status?.login ?? 'you' }), h('input', {
+    id: ids.repo, className: 'dgs-input', type: 'text', autoComplete: 'off', spellCheck: false, value: repo,
+    placeholder: t('repoPlaceholder'), onChange: e => setRepo(e.target.value),
+  })),
+  field(ids.pass, t('passLabel'), passHint, h('input', {
+    id: ids.pass, className: 'dgs-input', type: 'password', autoComplete: 'new-password', value: passphrase,
+    placeholder: status?.hasPassphrase ? t('passSaved') : '', onChange: e => setPassphrase(e.target.value),
+  })),
+  error !== null && h('div', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error)),
+  h('div', { className: 'dgs-form-actions' },
+    h('button', { type: 'button', className: 'dgs-link', onClick: onCancel, disabled: busy }, t('cancel')),
+    h('button', { type: 'submit', className: 'dgs-btn', disabled: busy || (!connected && token.trim() === '') },
+      busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), busy ? t('saving') : t('save'))))
 }

@@ -9,12 +9,13 @@ out=client.js.tmp
   printf '%s\n' "  id: '@local/dsh-github-sync',"
   printf '%s\n' '  factory(require) {'
   printf '%s\n' "    const React = require('react')"
+  printf '%s\n' "    const { createPortal } = require('react-dom')"
   printf '%s\n' '    const h = React.createElement'
   printf '%s\n' '    const { useId, useState, useSyncExternalStore } = React'
   printf '%s\n' "    const PLUGIN_ID = '@local/dsh-github-sync'"
   printf '%s\n' "    const NS = 'github-sync'"
   printf '%s\n' "    const SECTION_ID = 'github-sync'"
-  for part in i18n styles api controls section main; do
+  for part in i18n styles api controls dialogs section main; do
     printf '\n'
     sed 's/^/    /' "client/$part.js"
   done
