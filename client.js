@@ -54,6 +54,24 @@ window.__ModuleLoader__.load({
         previewDeleteRemote: '将从 GitHub 删除',
         previewDeleteLocal: '将从本机删除（先自动备份）',
         previewConflicts: '两边都改了，同步时需要你选择',
+        previewTitleFirst: '同步预览：本机和 GitHub 上的备份',
+        previewAgain: '重新比较',
+        previewGroup: { conflict: '两边都改了', pull: '下载到本机', push: '上传到 GitHub', 'delete-local': '从本机删除', 'delete-remote': '从 GitHub 删除' },
+        side: { github: 'GitHub 现在', githubAfter: 'GitHub 同步后', local: '本机现在', localAfter: '本机同步后' },
+        diff: {
+          added: '新增行', removed: '删除行',
+          whitespace: '只有换行符或空白不同。',
+          newFile: '新文件', deletedFile: '文件将被删除',
+          coarse: '文件差别较大，按整块显示。',
+          omitted: '还有 {n} 行没有显示。',
+          binary: '二进制文件，无法显示差异。',
+          large: '文件太大，无法显示差异。',
+          skipped: '改动的文件太多，这一项没有读取内容。',
+          pluginsSame: '插件没有变化。',
+          secret: { added: '新增这个 API Key（值不显示）。', changed: '这个 API Key 的值不同（值不显示）。', removed: '删除这个 API Key。' },
+        },
+        pluginWhere: { local: '同步后本机的插件会这样变化：', github: '同步后 GitHub 上记录的插件会这样变化：', conflict: '从 GitHub 的插件清单到本机的插件清单：' },
+        pluginChange: { add: '安装 {name}', enable: '开启 {name}', version: '{name} 换版本', remove: '卸载 {name}', disable: '关闭 {name}', offAfter: '装好后不开启' },
         secretsSkipped: '没有设置同步口令，API Key 没有参与同步。',
         autoSync: '自动同步',
         autoPaused: '处理完上方“GitHub 上已有备份”的提示后才会开始自动同步。',
@@ -225,6 +243,24 @@ window.__ModuleLoader__.load({
         previewDeleteRemote: 'Delete from GitHub',
         previewDeleteLocal: 'Delete from this computer (backed up first)',
         previewConflicts: 'Changed on both sides; you choose when syncing',
+        previewTitleFirst: 'Sync preview: this computer and the backup on GitHub',
+        previewAgain: 'Compare again',
+        previewGroup: { conflict: 'Changed on both sides', pull: 'Download to this computer', push: 'Upload to GitHub', 'delete-local': 'Delete from this computer', 'delete-remote': 'Delete from GitHub' },
+        side: { github: 'GitHub now', githubAfter: 'GitHub after sync', local: 'This computer now', localAfter: 'This computer after sync' },
+        diff: {
+          added: 'Added line', removed: 'Removed line',
+          whitespace: 'Only line endings or white space differ.',
+          newFile: 'New file', deletedFile: 'The file will be deleted',
+          coarse: 'The files differ widely, so the change is shown as one block.',
+          omitted: '{n} more lines are not shown.',
+          binary: 'Binary file; no difference can be shown.',
+          large: 'The file is too large to compare.',
+          skipped: 'Too many files changed; this one was not read.',
+          pluginsSame: 'No plugin changes.',
+          secret: { added: 'This API key is added (value hidden).', changed: 'This API key has a different value (value hidden).', removed: 'This API key is deleted.' },
+        },
+        pluginWhere: { local: 'After the sync, this computer\'s plugins change like this:', github: 'After the sync, the plugin list on GitHub changes like this:', conflict: 'From GitHub\'s plugin list to this computer\'s:' },
+        pluginChange: { add: 'Install {name}', enable: 'Turn on {name}', version: 'Change the version of {name}', remove: 'Remove {name}', disable: 'Turn off {name}', offAfter: 'stays off after install' },
         secretsSkipped: 'No sync passphrase is set, so API keys were not synced.',
         autoSync: 'Automatic sync',
         autoPaused: 'Automatic sync starts after you answer "GitHub already has a backup" above.',
@@ -399,6 +435,47 @@ window.__ModuleLoader__.load({
     .dgs-mask{position:absolute;inset:0;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.24));backdrop-filter:var(--dsw-mask-blur)}
     .dgs-modal{position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:min(520px,100%);max-height:min(640px,calc(100vh - 48px));border-radius:var(--dsw-radius-panel,16px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent);--dsw-elevation-stroke-color:var(--dsw-alias-border-l1)}
     .dgs-modal[data-wide]{width:min(640px,100%)}
+    .dgs-modal[data-size=large]{width:min(1040px,100%);height:min(720px,calc(100vh - 48px));max-height:none}
+    .dgs-modal[data-size=large] .dgs-modal-body{flex:1;padding:0;overflow:hidden}
+    .dgs-footer-note{margin-right:auto}
+    .dgs-preview{display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr);height:100%;min-height:0}
+    .dgs-preview-list{display:flex;flex-direction:column;gap:12px;min-height:0;padding:12px 8px 16px 16px;overflow-y:auto;border-right:.5px solid var(--dsw-alias-border-l2)}
+    .dgs-preview-group{display:flex;flex-direction:column;gap:2px}
+    .dgs-preview-group .dgs-group{padding:0 8px 2px}
+    .dgs-group[data-action=conflict]{color:var(--dsw-alias-state-warn-primary)}
+    .dgs-preview-item{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:5px 8px;border:none;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;text-align:left;cursor:pointer}
+    .dgs-preview-item[aria-selected=true]{background:var(--dsw-specific-sidebar-nav-item-active,var(--dsw-alias-interactive-bg-active))}
+    @media (hover:hover){.dgs-preview-item:not([aria-selected=true]):hover{background:var(--dsw-alias-interactive-bg-hover)}}
+    .dgs-preview-item:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));outline-offset:-2px}
+    .dgs-preview-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .dgs-stat{display:inline-flex;flex:none;gap:6px;font-size:12px;font-variant-numeric:tabular-nums}
+    .dgs-stat [data-add],.dgs-diff-legend [data-add]{color:var(--dsw-alias-state-success-primary)}
+    .dgs-stat [data-del],.dgs-diff-legend [data-del]{color:var(--dsw-alias-state-error-primary)}
+    .dgs-preview-detail{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;padding:16px 20px 20px;overflow:auto}
+    .dgs-preview-head{display:flex;align-items:center;gap:8px;min-width:0}
+    .dgs-preview-head .dgs-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .dgs-badge{flex:none;padding:1px 8px;border-radius:999px;background:var(--dsw-alias-bg-module-platform);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
+    .dgs-badge[data-action=conflict]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 16%,transparent);color:var(--dsw-alias-label-primary)}
+    .dgs-diff{display:flex;flex-direction:column;gap:8px;min-width:0}
+    .dgs-diff-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+    .dgs-hunk{min-width:0;overflow-x:auto;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md)}
+    .dgs-hunk-gap{padding:2px 0;text-align:center;font-size:12px;color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-bg-module-platform)}
+    .dgs-diff-table{width:100%;border-collapse:collapse;font-family:var(--dsw-font-family-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:12px;line-height:19px}
+    .dgs-diff-table td{padding:0 8px;vertical-align:top}
+    .dgs-diff-table .dgs-ln{width:1%;min-width:28px;padding:0 6px;text-align:right;color:var(--dsw-alias-label-tertiary);user-select:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .dgs-diff-table .dgs-sign{width:1%;padding:0 2px;user-select:none;color:var(--dsw-alias-label-tertiary)}
+    .dgs-diff-table .dgs-code{white-space:pre-wrap;word-break:break-all;color:var(--dsw-alias-label-primary)}
+    .dgs-diff-table tr[data-t=add]{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 14%,transparent)}
+    .dgs-diff-table tr[data-t=del]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 12%,transparent)}
+    .dgs-diff-table tr[data-t=add] .dgs-sign{color:var(--dsw-alias-state-success-primary)}
+    .dgs-diff-table tr[data-t=del] .dgs-sign{color:var(--dsw-alias-state-error-primary)}
+    .dgs-plugin-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px}
+    .dgs-plugin-list li{display:flex;align-items:baseline;gap:8px;padding:6px 10px;border-radius:var(--dsw-radius-sm);font-size:13px;line-height:20px}
+    .dgs-plugin-list li[data-sign=add]{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}
+    .dgs-plugin-list li[data-sign=del]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)}
+    .dgs-plugin-list li[data-sign=mod]{background:var(--dsw-alias-bg-module-platform)}
+    .dgs-plugin-list .dgs-sign{flex:none;width:12px;font-family:var(--dsw-font-family-mono,ui-monospace,monospace)}
+    @media (max-width:767px){.dgs-preview{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.dgs-preview-list{max-height:180px;border-right:none;border-bottom:.5px solid var(--dsw-alias-border-l2)}}
     .dgs-modal-title{padding:20px 24px 14px;font-size:16px;font-weight:500;line-height:24px;border-bottom:.5px solid var(--dsw-alias-border-l2)}
     .dgs-modal-body{display:flex;flex-direction:column;gap:12px;min-height:0;padding:16px 24px;overflow-y:auto;font-size:14px;line-height:22px}
     .dgs-modal-footer{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:12px 20px 16px;border-top:.5px solid var(--dsw-alias-border-l2)}
@@ -642,7 +719,7 @@ window.__ModuleLoader__.load({
      * A dialog over the settings panel: title, body and a footer, like the host's confirmation
      * dialogs. It traps Tab, closes on Escape or a click on the mask, and returns focus on close.
      */
-    function Modal({ title, onClose, footer, children, wide }) {
+    function Modal({ title, onClose, footer, children, wide, size }) {
       const panel = React.useRef(null)
       const titleId = useId()
       React.useEffect(() => {
@@ -666,7 +743,7 @@ window.__ModuleLoader__.load({
       }
       return createPortal(h('div', { className: 'dgs-overlay', role: 'presentation', onKeyDown },
         h('div', { className: 'dgs-mask', 'aria-hidden': true, onClick: onClose }),
-        h('div', { ref: panel, className: 'dgs-modal', 'data-wide': wide ? '' : undefined, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId },
+        h('div', { ref: panel, className: 'dgs-modal', 'data-wide': wide ? '' : undefined, 'data-size': size, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId },
           h('div', { className: 'dgs-modal-title', id: titleId }, title),
           h('div', { className: 'dgs-modal-body' }, children),
           h('div', { className: 'dgs-modal-footer' }, footer))), document.body)
@@ -746,40 +823,136 @@ window.__ModuleLoader__.load({
           busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), busy ? t('saving') : t('save'))))
     }
 
+    // Fragment of client.js: the sync preview, item list on the left and the selected item's difference on the right.
+    
+    const ACTION_ORDER = ['conflict', 'pull', 'push', 'delete-local', 'delete-remote']
+    
+    /** Short label of one item, such as "插件配置" or "技能 foo · SKILL.md". */
+    function detailTitle(t, detail) {
+      const base = t(`kind.${detail.kind}`, { name: detail.name })
+      return detail.file ? `${base} · ${detail.file}` : base
+    }
+    
+    function DiffStat({ diff }) {
+      if (diff.type !== 'text' && diff.type !== 'plugins') return null
+      return h('span', { className: 'dgs-stat' },
+        diff.added > 0 && h('span', { 'data-add': '' }, `+${diff.added}`),
+        diff.removed > 0 && h('span', { 'data-del': '' }, `−${diff.removed}`))
+    }
+    
+    /** The side labels a difference reads between, from the item's action. */
+    function sides(t, action) {
+      if (action === 'push') return [t('side.github'), t('side.githubAfter')]
+      if (action === 'pull') return [t('side.local'), t('side.localAfter')]
+      if (action === 'delete-remote') return [t('side.github'), t('side.githubAfter')]
+      if (action === 'delete-local') return [t('side.local'), t('side.localAfter')]
+      return [t('side.github'), t('side.local')]
+    }
+    
+    function TextDiff({ t, detail }) {
+      const diff = detail.diff
+      if (diff.whitespace) return h('p', { className: 'dgs-modal-text' }, t('diff.whitespace'))
+      const [from, to] = sides(t, detail.action)
+      return h('div', { className: 'dgs-diff' },
+        h('div', { className: 'dgs-diff-legend' },
+          h('span', { 'data-del': '' }, `− ${from}`), h('span', { 'data-add': '' }, `+ ${to}`),
+          diff.newFile && h('span', null, t('diff.newFile')), diff.deletedFile && h('span', null, t('diff.deletedFile'))),
+        diff.coarse && h('p', { className: 'dgs-desc' }, t('diff.coarse')),
+        diff.hunks.map((hunk, index) => h('div', { key: index, className: 'dgs-hunk' },
+          index > 0 && h('div', { className: 'dgs-hunk-gap', 'aria-hidden': true }, '⋯'),
+          h('table', { className: 'dgs-diff-table' }, h('tbody', null, hunk.lines.map((line, i) => h('tr', { key: i, 'data-t': line.t === '+' ? 'add' : line.t === '-' ? 'del' : 'ctx' },
+            h('td', { className: 'dgs-ln' }, line.o ?? ''),
+            h('td', { className: 'dgs-ln' }, line.n ?? ''),
+            h('td', { className: 'dgs-sign', 'aria-label': line.t === '+' ? t('diff.added') : line.t === '-' ? t('diff.removed') : undefined }, line.t === ' ' ? '' : line.t === '-' ? '−' : '+'),
+            h('td', { className: 'dgs-code' }, line.s === '' ? ' ' : line.s))))))),
+        diff.omittedLines > 0 && h('p', { className: 'dgs-desc' }, t('diff.omitted', { n: diff.omittedLines })))
+    }
+    
+    function PluginDiff({ t, detail }) {
+      const p = detail.diff.plugins
+      const row = (sign, text, note) => h('li', { 'data-sign': sign }, h('span', { className: 'dgs-sign' }, sign === 'add' ? '+' : sign === 'del' ? '−' : '~'), h('span', null, text), note && h('span', { className: 'dgs-desc' }, note))
+      const items = [
+        ...p.added.map(x => row('add', t('pluginChange.add', { name: x.name }), `${x.spec}${x.enabled ? '' : ` · ${t('pluginChange.offAfter')}`}`)),
+        ...p.enabled.map(name => row('add', t('pluginChange.enable', { name }))),
+        ...p.changed.map(x => row('mod', t('pluginChange.version', { name: x.name }), `${x.from} → ${x.to}`)),
+        ...p.removed.map(x => row('del', t('pluginChange.remove', { name: x.name }), x.spec)),
+        ...p.disabled.map(name => row('del', t('pluginChange.disable', { name }))),
+      ]
+      const where = detail.action === 'push' || detail.action === 'delete-remote' ? t('pluginWhere.github')
+        : detail.action === 'conflict' ? t('pluginWhere.conflict') : t('pluginWhere.local')
+      return h('div', { className: 'dgs-diff' },
+        h('p', { className: 'dgs-desc' }, where),
+        items.length === 0 ? h('p', { className: 'dgs-modal-text' }, t('diff.pluginsSame')) : h('ul', { className: 'dgs-plugin-list' }, items))
+    }
+    
+    function DetailBody({ t, detail }) {
+      const diff = detail.diff
+      if (diff.type === 'text') return h(TextDiff, { t, detail })
+      if (diff.type === 'plugins') return h(PluginDiff, { t, detail })
+      if (diff.type === 'secret') return h('p', { className: 'dgs-modal-text' }, t(`diff.secret.${diff.change}`))
+      return h('p', { className: 'dgs-modal-text' }, t(`diff.${diff.type}`))
+    }
+    
+    /** What a sync would change, with each item's difference. */
+    function PreviewDialog({ t, onClose, onSync, onResolve, busy }) {
+      const [plan, setPlan] = useState(null)
+      const [error, setError] = useState(null)
+      const [selected, setSelected] = useState(0)
+      const load = () => {
+        setPlan(null)
+        setError(null)
+        api('preview', { details: true }).then((value) => { setPlan(value); setSelected(0) }).catch(setError)
+      }
+      React.useEffect(load, [])
+      const details = plan?.details ?? []
+      const groups = ACTION_ORDER.map(action => [action, details.map((d, i) => [d, i]).filter(([d]) => d.action === action)]).filter(([, list]) => list.length > 0)
+      const current = details[selected]
+      const conflicts = details.filter(d => d.action === 'conflict').length
+    
+      let body
+      if (error !== null) body = h('p', { className: 'dgs-modal-text', 'data-error': '' }, errorText(t, error))
+      else if (plan === null) body = h('p', { className: 'dgs-modal-text' }, h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('previewLoading'))
+      else if (details.length === 0) body = h('p', { className: 'dgs-modal-text' }, t('previewEmpty'))
+      else {
+        const onListKey = (event) => {
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+          event.preventDefault()
+          const next = Math.min(details.length - 1, Math.max(0, selected + (event.key === 'ArrowDown' ? 1 : -1)))
+          setSelected(next)
+          event.currentTarget.querySelector(`[data-index="${next}"]`)?.focus()
+        }
+        body = h('div', { className: 'dgs-preview' },
+          h('div', { className: 'dgs-preview-list', role: 'listbox', 'aria-label': t('previewTitle'), onKeyDown: onListKey },
+            groups.map(([action, list]) => h('div', { key: action, className: 'dgs-preview-group' },
+              h('div', { className: 'dgs-group', 'data-action': action }, `${t(`previewGroup.${action}`)} · ${list.length}`),
+              list.map(([detail, index]) => h('button', {
+                key: detail.key + detail.action, type: 'button', role: 'option', 'aria-selected': index === selected,
+                'data-index': index, tabIndex: index === selected ? 0 : -1,
+                className: 'dgs-preview-item', onClick: () => setSelected(index),
+              }, h('span', { className: 'dgs-preview-name' }, detailTitle(t, detail)), h(DiffStat, { diff: detail.diff })))))),
+          h('div', { className: 'dgs-preview-detail', 'aria-live': 'polite' }, current !== undefined && h(React.Fragment, null,
+            h('div', { className: 'dgs-preview-head' },
+              h('span', { className: 'dgs-badge', 'data-action': current.action }, t(`previewGroup.${current.action}`)),
+              h('span', { className: 'dgs-title' }, detailTitle(t, current))),
+            h(DetailBody, { t, detail: current }))))
+      }
+      const footer = [
+        plan?.secretsSkipped && h('span', { key: 'skip', className: 'dgs-desc dgs-footer-note' }, t('secretsSkipped')),
+        plan !== null && h(LinkButton, { key: 'again', onClick: load }, t('previewAgain')),
+        h('button', { key: 'close', type: 'button', className: 'dgs-link', onClick: onClose, 'data-autofocus': '' }, t('close')),
+        conflicts > 0 && [
+          h(LinkButton, { key: 'keep-local', disabled: busy, onClick: () => { onClose(); onResolve('local') } }, t('keepLocal')),
+          h('button', { key: 'keep-remote', type: 'button', className: 'dgs-btn', disabled: busy, onClick: () => { onClose(); onResolve('remote') } }, t('keepRemote')),
+        ],
+        conflicts === 0 && details.length > 0 && h('button', { key: 'sync', type: 'button', className: 'dgs-btn', disabled: busy, onClick: () => { onClose(); onSync() } }, t('syncNow')),
+      ]
+      return h(Modal, { title: plan?.firstSync && plan.remoteHasData ? t('previewTitleFirst') : t('previewTitle'), onClose, footer, size: 'large' }, body)
+    }
+
     // Fragment of client.js: preview, export, import and version dialogs.
     
     function closeButton(t, onClose, label) {
       return h('button', { type: 'button', className: 'dgs-link', onClick: onClose, 'data-autofocus': '' }, label ?? t('close'))
-    }
-    
-    /** What a sync would do, read from the Host's plan. */
-    function PreviewDialog({ t, onClose, onSync, busy }) {
-      const [plan, setPlan] = useState(null)
-      const [error, setError] = useState(null)
-      React.useEffect(() => {
-        let live = true
-        api('preview').then((value) => { if (live) setPlan(value) }).catch((caught) => { if (live) setError(caught) })
-        return () => { live = false }
-      }, [])
-      const total = plan === null ? 0
-        : ['push', 'pull', 'deleteRemote', 'deleteLocal', 'conflicts'].reduce((n, key) => n + (plan[key]?.length ?? 0), 0)
-      let body
-      if (error !== null) body = h('p', { className: 'dgs-modal-text', 'data-error': '' }, errorText(t, error))
-      else if (plan === null) body = h('p', { className: 'dgs-modal-text' }, h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('previewLoading'))
-      else if (total === 0) body = h('p', { className: 'dgs-modal-text' }, t('previewEmpty'))
-      else {
-        body = h(React.Fragment, null,
-          h(ItemGroups, { t, groups: [
-            [t('previewPush'), plan.push], [t('previewPull'), plan.pull], [t('previewDeleteRemote'), plan.deleteRemote],
-            [t('previewDeleteLocal'), plan.deleteLocal], [t('previewConflicts'), plan.conflicts],
-          ] }),
-          plan.secretsSkipped && h('p', { className: 'dgs-desc' }, t('secretsSkipped')))
-      }
-      const footer = [
-        closeButton(t, onClose),
-        plan !== null && total > 0 && h('button', { key: 'sync', type: 'button', className: 'dgs-btn', disabled: busy, onClick: () => { onClose(); onSync() } }, t('syncNow')),
-      ]
-      return h(Modal, { title: t('previewTitle'), onClose, footer }, body)
     }
     
     /** Choose categories, then download one .dshbackup file. */
@@ -1104,7 +1277,14 @@ window.__ModuleLoader__.load({
       ]
     
       let modal = null
-      if (dialog?.kind === 'preview') modal = h(PreviewDialog, { t, busy, onClose: () => setDialog(null), onSync: operate('sync') })
+      if (dialog?.kind === 'preview') {
+        modal = h(PreviewDialog, {
+          t, busy, onClose: () => setDialog(null),
+          // A preview made before Restore or Merge was chosen syncs as a merge, which keeps both sides.
+          onSync: operate(pending !== null ? 'merge' : 'sync'),
+          onResolve: choice => operate(pending !== null ? 'merge' : 'resolve', { choice })(),
+        })
+      }
       else if (dialog?.kind === 'export') modal = h(ExportDialog, { t, status, onClose: () => setDialog(null) })
       else if (dialog?.kind === 'versions') {
         modal = h(VersionsDialog, { t, status, onClose: () => setDialog(null), onRestore: name => setDialog({ kind: 'apply', source: { kind: 'local', name } }) })

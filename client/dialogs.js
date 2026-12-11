@@ -4,36 +4,6 @@ function closeButton(t, onClose, label) {
   return h('button', { type: 'button', className: 'dgs-link', onClick: onClose, 'data-autofocus': '' }, label ?? t('close'))
 }
 
-/** What a sync would do, read from the Host's plan. */
-function PreviewDialog({ t, onClose, onSync, busy }) {
-  const [plan, setPlan] = useState(null)
-  const [error, setError] = useState(null)
-  React.useEffect(() => {
-    let live = true
-    api('preview').then((value) => { if (live) setPlan(value) }).catch((caught) => { if (live) setError(caught) })
-    return () => { live = false }
-  }, [])
-  const total = plan === null ? 0
-    : ['push', 'pull', 'deleteRemote', 'deleteLocal', 'conflicts'].reduce((n, key) => n + (plan[key]?.length ?? 0), 0)
-  let body
-  if (error !== null) body = h('p', { className: 'dgs-modal-text', 'data-error': '' }, errorText(t, error))
-  else if (plan === null) body = h('p', { className: 'dgs-modal-text' }, h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('previewLoading'))
-  else if (total === 0) body = h('p', { className: 'dgs-modal-text' }, t('previewEmpty'))
-  else {
-    body = h(React.Fragment, null,
-      h(ItemGroups, { t, groups: [
-        [t('previewPush'), plan.push], [t('previewPull'), plan.pull], [t('previewDeleteRemote'), plan.deleteRemote],
-        [t('previewDeleteLocal'), plan.deleteLocal], [t('previewConflicts'), plan.conflicts],
-      ] }),
-      plan.secretsSkipped && h('p', { className: 'dgs-desc' }, t('secretsSkipped')))
-  }
-  const footer = [
-    closeButton(t, onClose),
-    plan !== null && total > 0 && h('button', { key: 'sync', type: 'button', className: 'dgs-btn', disabled: busy, onClick: () => { onClose(); onSync() } }, t('syncNow')),
-  ]
-  return h(Modal, { title: t('previewTitle'), onClose, footer }, body)
-}
-
 /** Choose categories, then download one .dshbackup file. */
 function ExportDialog({ t, status, onClose }) {
   const [choice, setChoice] = useState({ settings: true, secrets: status.hasPassphrase, skills: true, plugins: true })

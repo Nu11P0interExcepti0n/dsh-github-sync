@@ -40,7 +40,7 @@ export const inScope = (key, categories) => {
   return category !== undefined && categories[category] !== false
 }
 
-function isText(bytes) {
+export function isText(bytes) {
   if (bytes.includes(0)) return false
   try { new TextDecoder('utf-8', { fatal: true }).decode(bytes); return true } catch { return false }
 }

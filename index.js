@@ -170,9 +170,12 @@ export function apply(ctx, config = {}) {
       await store.updateSettings(patch)
       return status()
     }],
-    ['preview', 'POST', () => run('preview')],
+    ['preview', 'POST', async request => run('preview', { details: (await readBody(request)).details === true })],
     ['sync', 'POST', () => start('sync')],
-    ['merge', 'POST', () => start('merge')],
+    ['merge', 'POST', async (request) => {
+      const choice = (await readBody(request)).choice
+      return start('merge', choice === undefined ? {} : { choice })
+    }],
     ['restore', 'POST', () => start('restore')],
     ['resolve', 'POST', async request => start('resolve', { choice: (await readBody(request)).choice })],
     ['dismiss', 'POST', async () => {

@@ -36,7 +36,7 @@ function Alert({ error, tone, children }) {
  * A dialog over the settings panel: title, body and a footer, like the host's confirmation
  * dialogs. It traps Tab, closes on Escape or a click on the mask, and returns focus on close.
  */
-function Modal({ title, onClose, footer, children, wide }) {
+function Modal({ title, onClose, footer, children, wide, size }) {
   const panel = React.useRef(null)
   const titleId = useId()
   React.useEffect(() => {
@@ -60,7 +60,7 @@ function Modal({ title, onClose, footer, children, wide }) {
   }
   return createPortal(h('div', { className: 'dgs-overlay', role: 'presentation', onKeyDown },
     h('div', { className: 'dgs-mask', 'aria-hidden': true, onClick: onClose }),
-    h('div', { ref: panel, className: 'dgs-modal', 'data-wide': wide ? '' : undefined, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId },
+    h('div', { ref: panel, className: 'dgs-modal', 'data-wide': wide ? '' : undefined, 'data-size': size, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId },
       h('div', { className: 'dgs-modal-title', id: titleId }, title),
       h('div', { className: 'dgs-modal-body' }, children),
       h('div', { className: 'dgs-modal-footer' }, footer))), document.body)

@@ -12,9 +12,10 @@ import { PROTECTED } from './items.js'
  * @param {'two-way'|'backup-only'} input.mode
  * @param {'remote'|undefined} input.restore - take GitHub's version of every item that differs.
  * @param {Map|undefined} input.choices - key to 'local' or 'remote' for resolved conflicts.
+ * @param {'local'|'remote'|undefined} input.choiceForAll - the side every conflict takes.
  * @returns {{ actions: Array<{ key: string, action: string }>, conflicts: string[] }}
  */
-export function computePlan({ local, remote, base, mode, restore, choices }) {
+export function computePlan({ local, remote, base, mode, restore, choices, choiceForAll }) {
   const actions = []
   const conflicts = []
   const keys = new Set([...local.keys(), ...remote.keys()])
@@ -45,7 +46,7 @@ export function computePlan({ local, remote, base, mode, restore, choices }) {
     else if (base !== null && R === B) side = 'local'
     else if (base === null && R === undefined) side = 'local'
     else if (base === null && L === undefined) side = 'remote'
-    const choice = choices?.get(key)
+    const choice = choices?.get(key) ?? choiceForAll
     if (side === undefined && choice !== undefined) side = choice
     if (side === undefined) conflicts.push(key)
     else take(key, side)

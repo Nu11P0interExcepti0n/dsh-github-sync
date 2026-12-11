@@ -191,7 +191,14 @@ function SyncSection({ t }) {
   ]
 
   let modal = null
-  if (dialog?.kind === 'preview') modal = h(PreviewDialog, { t, busy, onClose: () => setDialog(null), onSync: operate('sync') })
+  if (dialog?.kind === 'preview') {
+    modal = h(PreviewDialog, {
+      t, busy, onClose: () => setDialog(null),
+      // A preview made before Restore or Merge was chosen syncs as a merge, which keeps both sides.
+      onSync: operate(pending !== null ? 'merge' : 'sync'),
+      onResolve: choice => operate(pending !== null ? 'merge' : 'resolve', { choice })(),
+    })
+  }
   else if (dialog?.kind === 'export') modal = h(ExportDialog, { t, status, onClose: () => setDialog(null) })
   else if (dialog?.kind === 'versions') {
     modal = h(VersionsDialog, { t, status, onClose: () => setDialog(null), onRestore: name => setDialog({ kind: 'apply', source: { kind: 'local', name } }) })

@@ -9,6 +9,7 @@ import { SyncError } from './errors.js'
 import { CATEGORIES, MANIFEST, PLUGINS_FILE, SECRETS_FILE, collectLocal, collectRemote, stableJson, summarize } from './items.js'
 import { computePlan, nextBase } from './plan.js'
 import { unionPluginState } from './plugins.js'
+import { previewDetails } from './preview.js'
 import { applyPulls } from './pull.js'
 import { repoKey } from './store.js'
 
@@ -45,18 +46,24 @@ export async function runOnce(engine, kind, options) {
   const remote = collectRemote(tree, manifest, env)
   const state = await engine.store.state()
   const base = state.repo === repoKey(repo) && state.base !== undefined ? new Map(Object.entries(state.base)) : null
+  // resolve picks one side for the saved conflicts; a merge given a choice picks it for every item that differs.
   let choices
+  let choiceForAll
   if (kind === 'resolve') {
     if (options.choice !== 'local' && options.choice !== 'remote') throw new SyncError('bad-choice', 'Choose local or remote.')
     choices = new Map((state.conflicts ?? []).map(key => [key, options.choice]))
+  } else if (kind === 'merge' && options.choice !== undefined) {
+    if (options.choice !== 'local' && options.choice !== 'remote') throw new SyncError('bad-choice', 'Choose local or remote.')
+    choiceForAll = options.choice
   }
   // Merging an existing backup, and resolving conflicts, are two-way whatever the saved direction.
   const mode = kind === 'merge' || kind === 'resolve' ? 'two-way' : settings.mode
-  const { actions, conflicts } = computePlan({ local, remote, base, mode, restore: kind === 'restore' ? 'remote' : undefined, choices })
+  const { actions, conflicts } = computePlan({ local, remote, base, mode, restore: kind === 'restore' ? 'remote' : undefined, choices, choiceForAll })
   // First merge of two computers: keep the plugins of both instead of asking which list wins.
   const pluginConflict = conflicts.indexOf(PLUGINS_FILE)
+  const ownPlugins = local.get(PLUGINS_FILE)?.state
   if (base === null && pluginConflict >= 0) {
-    const union = unionPluginState(local.get(PLUGINS_FILE).state, JSON.parse((await gh.blob(repo, remote.get(PLUGINS_FILE).sha)).toString('utf8')))
+    const union = unionPluginState(ownPlugins, JSON.parse((await gh.blob(repo, remote.get(PLUGINS_FILE).sha)).toString('utf8')))
     const bytes = Buffer.from(stableJson(union), 'utf8')
     local.set(PLUGINS_FILE, { key: PLUGINS_FILE, hash: gitBlobSha(bytes), bytes, state: union })
     conflicts.splice(pluginConflict, 1)
@@ -64,7 +71,15 @@ export async function runOnce(engine, kind, options) {
   }
   const summary = report(actions, conflicts)
   if (kind === 'preview') {
-    return { ok: true, kind, firstSync: base === null, remoteHasData: manifest !== null, secretsSkipped: settings.categories.secrets && !categories.secrets, ...summary }
+    const result = {
+      ok: true, kind, firstSync: base === null, remoteHasData: manifest !== null,
+      secretsSkipped: settings.categories.secrets && !categories.secrets, mode, ...summary,
+    }
+    // The page asks for the content differences; the agent tool keeps the short summary.
+    if (options.details === true) {
+      result.details = await previewDetails({ gh, repo, local, remote, actions, conflicts, ownPlugins })
+    }
+    return result
   }
 
   const changesLocal = actions.some(a => a.action === 'pull' || a.action === 'delete-local' || a.action === 'apply')
