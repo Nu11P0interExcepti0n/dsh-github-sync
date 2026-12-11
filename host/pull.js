@@ -15,18 +15,19 @@ const message = error => (error instanceof Error ? error.message : String(error)
 export async function applyPulls(engine, gh, repo, { actions, remote, remoteSecrets, env, manifest, backups }) {
   const failed = []
   const warnings = []
-  const pulls = actions.filter(a => a.action === 'pull' || a.action === 'delete-local').sort((a, b) => rank(a.key) - rank(b.key))
+  const pulls = actions.filter(a => a.action === 'pull' || a.action === 'delete-local' || a.action === 'apply')
+    .sort((a, b) => rank(a.key) - rank(b.key))
   const cloned = new Set()
   const secretChanges = new Map()
   const secretKeys = []
 
-  for (const { key, action } of pulls) {
+  for (const { key, action, state } of pulls) {
     if (engine.controller.signal.aborted) { failed.push(key); continue }
     if (key.startsWith('secret:')) {
       const id = key.slice(7)
       if (action === 'pull' && typeof remoteSecrets[id] !== 'string') {
         failed.push(key)
-        warnings.push(`${id}: missing from the encrypted file on GitHub`)
+        warnings.push({ code: 'secret-missing', key, detail: '' })
         continue
       }
       secretChanges.set(id, action === 'pull' ? remoteSecrets[id] : undefined)
@@ -35,11 +36,11 @@ export async function applyPulls(engine, gh, repo, { actions, remote, remoteSecr
     }
     if (secretChanges.size > 0) await flushSecrets()
     try {
-      if (key === PLUGINS_FILE) await pullPlugins(key)
+      if (key === PLUGINS_FILE) await pullPlugins(key, state)
       else await pullFile(key, action)
     } catch (error) {
       failed.push(key)
-      warnings.push(`${key}: ${message(error)}`)
+      warnings.push({ code: 'apply-failed', key, detail: message(error).slice(0, 300) })
       engine.logger?.warn?.('github-sync: could not apply', key, error)
     }
   }
@@ -51,7 +52,7 @@ export async function applyPulls(engine, gh, repo, { actions, remote, remoteSecr
       await applySecretItems({ credentials: engine.credentials, home: env.home, changes: secretChanges, backups })
     } catch (error) {
       failed.push(...secretKeys)
-      warnings.push(`API keys: ${message(error)}`)
+      warnings.push({ code: 'secrets-failed', key: '', detail: message(error).slice(0, 300) })
     }
     secretChanges.clear()
     secretKeys.length = 0
@@ -78,8 +79,8 @@ export async function applyPulls(engine, gh, repo, { actions, remote, remoteSecr
     await writeAtomic(where.path, bytes, { executable: entry.mode === '100755' })
   }
 
-  async function pullPlugins(key) {
-    const target = JSON.parse((await gh.blob(repo, remote.get(key).sha)).toString('utf8'))
+  async function pullPlugins(key, given) {
+    const target = given !== undefined ? structuredClone(given) : JSON.parse((await gh.blob(repo, remote.get(key).sha)).toString('utf8'))
     for (const entry of Object.values(target.dependencies ?? {})) {
       if (typeof entry?.spec === 'string') entry.spec = fromPortable(entry.spec)
     }

@@ -95,6 +95,18 @@ export async function listPluginFiles(dir, maxFileBytes) {
   return files
 }
 
+/**
+ * Both computers' plugins, for a first merge: every bundle either side selects and every
+ * dependency either side installs. Where both install the same package differently, GitHub's spec wins.
+ */
+export function unionPluginState(local, remote) {
+  return {
+    version: 1,
+    bundles: [...new Set([...(local.bundles ?? []), ...(remote.bundles ?? [])])].sort(),
+    dependencies: Object.fromEntries(Object.entries({ ...local.dependencies, ...remote.dependencies }).sort(([a], [b]) => a.localeCompare(b))),
+  }
+}
+
 /** Clone a missing local plugin folder from its recorded remote, so it keeps its Git history. */
 export async function cloneIfMissing(dir, git, signal) {
   if (git === undefined || await lstatOptional(dir) !== undefined) return false
@@ -121,14 +133,15 @@ function problem(result) {
  * @returns warnings; an empty list means every step succeeded.
  */
 export async function applyPluginState({ pluginManager, profileDir, selfName, target, logger }) {
-  if (pluginManager === undefined) return ['Plugin Manager is not available in this profile.']
+  if (pluginManager === undefined) return [{ code: 'no-plugin-manager', name: '', detail: '' }]
   const warnings = []
   const step = async (label, action) => {
+    const [code, name] = label.split(' ')
     try {
       const reason = problem(await action())
-      if (reason !== undefined) warnings.push(`${label}: ${reason}`)
+      if (reason !== undefined) warnings.push({ code: `plugin-${code}`, name, detail: String(reason).slice(0, 300) })
     } catch (error) {
-      warnings.push(`${label}: ${error instanceof Error ? error.message : String(error)}`)
+      warnings.push({ code: `plugin-${code}`, name, detail: (error instanceof Error ? error.message : String(error)).slice(0, 300) })
     }
   }
   const local = await readPluginState(profileDir, selfName)
@@ -146,7 +159,7 @@ export async function applyPluginState({ pluginManager, profileDir, selfName, ta
     const current = local.dependencies[name]
     if (current !== undefined && fromPortable(current.spec) === spec) continue
     if (spec.startsWith('link:') && !await isDirectory(resolve(spec.slice(5)))) {
-      warnings.push(`install ${name}: folder ${spec.slice(5)} is missing`)
+      warnings.push({ code: 'plugin-folder-missing', name, detail: spec.slice(5) })
       continue
     }
     if (current !== undefined) await step(`remove ${name}`, () => pluginManager.removeBundle(name))

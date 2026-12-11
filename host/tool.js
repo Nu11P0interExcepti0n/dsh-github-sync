@@ -32,7 +32,10 @@ export function createSyncTool(operations) {
       try {
         if (action === 'status') result = await operations.status()
         else if (action === 'preview') result = await operations.run('preview')
-        else result = await operations.run('sync')
+        else if ((await operations.status()).pendingChoice !== null) {
+          // Restoring or merging a backup made on another computer is the user's decision.
+          result = { ok: false, error: { code: 'choice-pending', message: 'GitHub holds a backup from another computer. Ask the user to choose Restore from GitHub or Merge in Settings > Sync & backup.' } }
+        } else result = await operations.run('sync')
       } catch (error) {
         result = { ok: false, error: { code: error?.code ?? 'failed', message: error instanceof Error ? error.message : String(error) } }
       }

@@ -1,12 +1,13 @@
 // Fragment of client.js: small controls copied in spirit from the host settings rows.
+const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new'
 
-function Row({ title, desc, descState, strong, stack, children }) {
+function Row({ title, desc, descState, strong, stack, live, children }) {
   return h('div', { className: 'dgs-row', 'data-stack': stack ? '' : undefined },
     h('div', { className: 'dgs-text' },
       h('div', { className: 'dgs-title', 'data-strong': strong ? '' : undefined }, title),
       desc !== undefined && desc !== null && desc !== '' && h('div', {
         className: 'dgs-desc', 'data-error': descState === 'error' ? '' : undefined, 'data-ok': descState === 'ok' ? '' : undefined,
-        role: descState === 'error' ? 'alert' : undefined,
+        'aria-live': live ? 'polite' : undefined,
       }, desc)),
     children)
 }
@@ -19,13 +20,18 @@ function Segmented({ label, value, options, onChange, disabled }) {
     }, option.label)))
 }
 
-function LinkButton({ children, onClick, disabled, danger, busy }) {
-  return h('button', { type: 'button', className: 'dgs-link', onClick, disabled, 'data-danger': danger ? '' : undefined, 'aria-busy': busy || undefined },
-    busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), children)
-}
+const LinkButton = React.forwardRef(function LinkButton({ children, onClick, disabled, danger, busy, expanded }, ref) {
+  return h('button', {
+    ref, type: 'button', className: 'dgs-link', onClick, disabled, 'data-danger': danger ? '' : undefined,
+    'aria-busy': busy || undefined, 'aria-expanded': expanded,
+  }, busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), children)
+})
 
-function Alert({ error, children }) {
-  return h('div', { className: 'dgs-alert', 'data-error': error ? '' : undefined, role: error ? 'alert' : 'status' }, children)
+/** tone: 'warn' for decisions waiting on the user, otherwise neutral; error for failures. */
+function Alert({ error, tone, children }) {
+  return h('div', {
+    className: 'dgs-alert', 'data-tone': error ? 'error' : tone ?? 'info', role: error ? 'alert' : 'status',
+  }, children)
 }
 
 function ItemList({ t, groups }) {
@@ -58,6 +64,7 @@ function ConnectForm({ t, status, onDone, onCancel }) {
       const result = await api('connect', body)
       statusStore.set(result.status)
       onDone(result)
+      void statusStore.refresh()
     } catch (caught) {
       setError(caught)
     } finally {
@@ -66,8 +73,14 @@ function ConnectForm({ t, status, onDone, onCancel }) {
   }
   const field = (id, label, hint, input) => h('div', { className: 'dgs-field' },
     h('label', { className: 'dgs-label', htmlFor: id }, label), input, hint && h('div', { className: 'dgs-desc' }, hint))
-  return h('form', { className: 'dgs-panel', onSubmit: submit },
-    field(ids.token, t('tokenLabel'), t('tokenHint'), h('input', {
+  const tokenHint = h(React.Fragment, null, t('tokenHint'), ' ',
+    h('a', { className: 'dgs-a', href: TOKEN_URL, target: '_blank', rel: 'noreferrer' }, t('tokenLink')))
+  const passHint = passphrase === '' && !status?.hasPassphrase ? `${t('passHint')} ${t('passEmpty')}` : t('passHint')
+  return h('form', {
+    className: 'dgs-panel', onSubmit: submit,
+    onKeyDown: (event) => { if (event.key === 'Escape' && !busy) { event.stopPropagation(); onCancel() } },
+  },
+    field(ids.token, t('tokenLabel'), tokenHint, h('input', {
       id: ids.token, className: 'dgs-input', type: 'password', autoComplete: 'off', spellCheck: false, value: token,
       placeholder: connected ? t('tokenSaved') : 'github_pat_…', onChange: e => setToken(e.target.value), autoFocus: true,
     })),
@@ -75,7 +88,7 @@ function ConnectForm({ t, status, onDone, onCancel }) {
       id: ids.repo, className: 'dgs-input', type: 'text', autoComplete: 'off', spellCheck: false, value: repo,
       placeholder: t('repoPlaceholder'), onChange: e => setRepo(e.target.value),
     })),
-    field(ids.pass, t('passLabel'), t('passHint'), h('input', {
+    field(ids.pass, t('passLabel'), passHint, h('input', {
       id: ids.pass, className: 'dgs-input', type: 'password', autoComplete: 'new-password', value: passphrase,
       placeholder: status?.hasPassphrase ? t('passSaved') : '', onChange: e => setPassphrase(e.target.value),
     })),

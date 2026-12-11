@@ -35,6 +35,7 @@ const statusStore = {
     for (const listener of [...this.listeners]) listener()
   },
   set(value) {
+    if (value === null || typeof value !== 'object' || typeof value.connected !== 'boolean') return
     this.value = value
     this.error = undefined
     this.publish()
@@ -44,7 +45,12 @@ const statusStore = {
     if (this.inflight !== undefined) return this.inflight
     this.inflight = api('status')
       .then((value) => { this.set(value) })
-      .catch((error) => { this.error = error; this.publish(); this.schedule() })
+      .catch((error) => {
+        // Keep the last status on screen but say it is stale.
+        this.error = this.value === undefined ? error : Object.assign(new Error(error.message), { code: 'offline' })
+        this.publish()
+        this.schedule()
+      })
       .finally(() => { this.inflight = undefined })
     return this.inflight
   },
@@ -91,20 +97,50 @@ function formatTime(iso) {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''
   const now = new Date()
-  const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const pad = n => String(n).padStart(2, '0')
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`
   if (date.toDateString() === now.toDateString()) return time
-  return `${date.toLocaleDateString([], { month: 'numeric', day: 'numeric' })} ${time}`
+  const day = `${date.getMonth() + 1}/${date.getDate()}`
+  return date.getFullYear() === now.getFullYear() ? `${day} ${time}` : `${date.getFullYear()}/${day} ${time}`
 }
 
+/** Translated text for an error code; unknown codes show the Host's message. */
 function errorText(t, error) {
   const code = error?.code ?? 'failed'
   const message = error?.message ?? String(error)
   const key = `error.${code}`
   const text = t(key, { message })
-  return text === key ? t('error.failed', { message }) : text
+  return text === key ? message : text
 }
 
 function itemText(t, item) {
   const label = t(`kind.${item.kind}`, { name: item.name })
   return item.count > 1 ? `${label}${t('files', { n: item.count })}` : label
+}
+
+/** Same naming as describe() in host/items.js, for one repository key. */
+function keyText(t, key) {
+  if (typeof key !== 'string' || key === '') return ''
+  let kind = 'file'
+  let name = key
+  let m
+  if (key.startsWith('secret:credentials/')) { kind = 'api-key'; name = key.slice(19) }
+  else if (key.startsWith('secret:env/')) { kind = 'env'; name = key.slice(11) }
+  else if (key === 'profile/cordis.patch.yml') kind = 'profile-patch'
+  else if (key === 'home/cordis.patch.yml') kind = 'home-patch'
+  else if (key === 'profile/compatibility.json') kind = 'compatibility'
+  else if (key === 'home/AGENTS.md') kind = 'agents'
+  else if (key === 'plugins/plugins.json') kind = 'plugins'
+  else if ((m = /^home\/skills\/([^/]+)\//u.exec(key)) !== null) { kind = 'skill'; name = m[1] }
+  else if ((m = /^plugins\/local\/([^/]+)\/(.+)$/u.exec(key)) !== null) { kind = 'file'; name = `${m[1].replace('__', '/')}/${m[2]}` }
+  return t(`kind.${kind}`, { name })
+}
+
+/** One structured warning from the Host as a translated line, with its detail for diagnosis. */
+function warningText(t, warning) {
+  if (typeof warning === 'string') return warning
+  const key = `warning.${warning.code}`
+  const text = t(key, { name: warning.name ?? '', item: keyText(t, warning.key) })
+  const head = text === key ? String(warning.code) : text
+  return warning.detail ? `${head}（${warning.detail}）` : head
 }

@@ -97,6 +97,7 @@ export function apply(ctx, config = {}) {
       running: current.currentKind,
       lastSync: state.lastSync ?? null,
       lastResult: state.lastResult ?? null,
+      pendingChoice: state.pendingChoice ?? null,
       conflicts: summarize(state.conflicts ?? []),
       nextSyncAt: connected && interval > 0 ? new Date(Math.max(Date.now(), lastAttempt + interval)).toISOString() : null,
       backupsDir: store.backupsDir,
@@ -119,7 +120,9 @@ export function apply(ctx, config = {}) {
       const current = await ready
       if (current.busy) throw new SyncError('busy', 'A sync is already running.')
       const result = await current.connect(await readBody(request))
-      return { ...result, status: await status() }
+      // An empty or new repository gets its first backup at once; an existing backup waits for the user.
+      if (result.firstConnect && !result.remoteHasData) void run('sync').catch(() => {})
+      return { ...result, status: { ...await status(), running: result.firstConnect && !result.remoteHasData ? 'sync' : current.currentKind } }
     }],
     ['settings', 'POST', async (request) => {
       const body = await readBody(request)
@@ -133,6 +136,7 @@ export function apply(ctx, config = {}) {
           await current.checkPassphrase(body.passphrase, remote.manifest)
         }
         await store.saveSecrets({ passphrase: body.passphrase })
+        if (patch.syncSecrets === undefined) patch.syncSecrets = true
       }
       if (patch.syncSecrets === true && typeof body.passphrase !== 'string' && !(await status()).hasPassphrase) {
         throw new SyncError('need-passphrase', 'Set a sync passphrase to sync API keys.')
@@ -142,7 +146,14 @@ export function apply(ctx, config = {}) {
     }],
     ['preview', 'POST', () => run('preview')],
     ['sync', 'POST', () => start('sync')],
+    ['merge', 'POST', () => start('merge')],
     ['restore', 'POST', () => start('restore')],
+    ['dismiss', 'POST', async () => {
+      // "Later": keep the backup untouched and leave automatic sync paused until a choice is made.
+      const state = await store.state()
+      await store.saveState({ ...state, pendingChoice: { ...state.pendingChoice, dismissed: true } })
+      return status()
+    }],
     ['resolve', 'POST', async request => start('resolve', { choice: (await readBody(request)).choice })],
     ['disconnect', 'POST', async () => {
       const current = await ready
@@ -187,10 +198,10 @@ export function apply(ctx, config = {}) {
         if (current.busy) return
         const settings = await store.settings()
         if (settings.repo === null || settings.interval === 0) return
-        if (lastAttempt === 0) {
-          const state = await store.state()
-          lastAttempt = Date.parse(state.lastResult?.at ?? '') || 1
-        }
+        const state = await store.state()
+        // A backup made on another computer waits for Restore or Merge; automatic sync never decides that.
+        if (state.pendingChoice !== undefined) return
+        if (lastAttempt === 0) lastAttempt = Date.parse(state.lastResult?.at ?? '') || 1
         if (Date.now() - lastAttempt < settings.interval * 60_000) return
         const secrets = await store.secrets()
         if (typeof secrets.token !== 'string' || secrets.token === '') return

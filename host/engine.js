@@ -89,19 +89,33 @@ export class SyncEngine {
     if (info.private !== true) throw new SyncError('public-repo', 'The backup repository must be private.')
     repo.branch = info.default_branch || 'main'
     const remote = await this.readRemote(gh, repo)
-    const phrase = typeof passphrase === 'string' && passphrase !== '' ? passphrase
-      : typeof saved.passphrase === 'string' ? saved.passphrase : ''
+    const newPhrase = typeof passphrase === 'string' && passphrase !== ''
+    const phrase = newPhrase ? passphrase : typeof saved.passphrase === 'string' ? saved.passphrase : ''
+    const remoteHasSecrets = Object.keys(remote.manifest?.secrets ?? {}).length > 0
+    if (phrase === '' && remoteHasSecrets) {
+      throw new SyncError('need-passphrase', 'This backup holds encrypted API keys; enter its sync passphrase.')
+    }
     if (phrase !== '') await this.checkPassphrase(phrase, remote.manifest)
     const before = await this.store.settings()
+    const state = await this.store.state()
     const sameRepo = before.repo !== null && repoKey(before.repo) === repoKey(repo)
     await this.store.saveSecrets({ token, passphrase: phrase })
     await this.store.updateSettings({
-      repo, login: user.login, syncSecrets: phrase === '' ? false : sameRepo ? before.syncSecrets : true,
+      repo, login: user.login,
+      syncSecrets: phrase === '' ? false : sameRepo && !newPhrase ? before.syncSecrets : true,
     })
-    if (!sameRepo) await this.store.saveState({})
+    const neverSynced = !sameRepo || state.lastSync === undefined
+    if (neverSynced) {
+      // A backup made elsewhere waits for the user to choose Restore or Merge before any automatic sync.
+      const pendingChoice = remote.manifest === null ? undefined : {
+        updatedAt: remote.manifest.updatedAt ?? null, updatedBy: remote.manifest.updatedBy ?? null,
+      }
+      await this.store.saveState(pendingChoice === undefined ? {} : { pendingChoice })
+    }
     return {
       login: user.login, repo, created,
       remoteHasData: remote.manifest !== null,
+      firstConnect: neverSynced,
       remoteUpdatedAt: remote.manifest?.updatedAt ?? null,
       remoteUpdatedBy: remote.manifest?.updatedBy ?? null,
     }
@@ -122,6 +136,7 @@ export class SyncEngine {
       } catch (error) {
         if (error instanceof GitHubError && error.code === 'moved' && attempt < 2) continue
         if (kind !== 'preview' && !this.controller.signal.aborted) {
+          // A failure keeps pendingChoice, so a failed restore or merge can be retried from the same prompt.
           const state = await this.store.state()
           await this.store.saveState({ ...state, lastResult: failure(kind, error) })
         }

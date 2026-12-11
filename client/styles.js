@@ -34,12 +34,20 @@ const CSS = `
 .dgs-list li::before{content:'·';margin-right:6px;color:var(--dsw-alias-label-tertiary)}
 .dgs-group{font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary);margin-top:6px}
 .dgs-group:first-child{margin-top:0}
-.dgs-alert{display:flex;flex-direction:column;gap:10px;margin-top:16px;padding:12px 14px;border-radius:var(--dsw-radius-md);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent);font-size:13px;line-height:20px}
-.dgs-alert[data-error]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)}
+.dgs-alerts{display:flex;flex-direction:column;gap:8px;padding-bottom:16px;border-bottom:.5px solid var(--dsw-alias-border-l2)}
+.dgs-alert{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);font-size:13px;line-height:20px}
+.dgs-alert[data-tone=warn]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent)}
+.dgs-alert[data-tone=error]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)}
 .dgs-alert p{margin:0;overflow-wrap:anywhere}
 .dgs-alert .dgs-form-actions{justify-content:flex-start}
+.dgs-confirm{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);font-size:13px;line-height:20px}
+.dgs-confirm[data-danger]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)}
+.dgs-confirm p{margin:0}
+.dgs-btn[data-danger]{background:var(--dsw-alias-state-error-primary);color:#fff}
+.dgs-a{color:var(--dsw-alias-link,var(--dsw-alias-brand-primary));text-decoration:none}
+@media (hover:hover){.dgs-a:hover{text-decoration:underline}}
 .dgs-spin{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:dgs-spin .8s linear infinite}
 @keyframes dgs-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.dgs-spin{animation:none}}
-@media (max-width:767px){.dgs-row:not([data-stack]){flex-wrap:wrap}.dgs-text{padding-right:0;flex-basis:100%}}
+@media (max-width:767px){.dgs-row:not([data-stack]){flex-wrap:wrap}.dgs-text{padding-right:0;flex-basis:100%}.dgs-seg{display:flex;width:100%;flex-wrap:nowrap}.dgs-seg button{flex:1 1 0;min-width:0;padding:0 4px}}
 `

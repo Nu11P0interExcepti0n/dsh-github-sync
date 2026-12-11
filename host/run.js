@@ -6,8 +6,10 @@
 import { hostname } from 'node:os'
 import { checkValue, decrypt, encrypt, secretHash } from './crypto.js'
 import { SyncError } from './errors.js'
-import { MANIFEST, SECRETS_FILE, collectLocal, collectRemote, stableJson, summarize } from './items.js'
-import { Backups, toPortable } from './paths.js'
+import { gitBlobSha } from './crypto.js'
+import { MANIFEST, PLUGINS_FILE, SECRETS_FILE, collectLocal, collectRemote, stableJson, summarize } from './items.js'
+import { unionPluginState } from './plugins.js'
+import { Backups, fromPortable, toPortable } from './paths.js'
 import { computePlan, nextBase } from './plan.js'
 import { applyPulls } from './pull.js'
 import { repoKey } from './store.js'
@@ -45,9 +47,24 @@ export async function runOnce(engine, kind, options) {
     if (options.choice !== 'local' && options.choice !== 'remote') throw new SyncError('bad-choice', 'Choose local or remote.')
     choices = new Map((state.conflicts ?? []).map(key => [key, options.choice]))
   }
+  // Merging an existing backup, and resolving conflicts, are two-way whatever the saved direction.
+  const mode = kind === 'merge' || kind === 'resolve' ? 'two-way' : settings.mode
   const { actions, conflicts } = computePlan({
-    local, remote, base, mode: settings.mode, restore: kind === 'restore' ? 'remote' : undefined, choices,
+    local, remote, base, mode, restore: kind === 'restore' ? 'remote' : undefined, choices,
   })
+  // First merge of two computers: install the plugins of both instead of asking which list wins.
+  const pluginConflict = conflicts.indexOf(PLUGINS_FILE)
+  if (base === null && pluginConflict >= 0 && kind !== 'preview') {
+    const remotePlugins = JSON.parse((await gh.blob(repo, remote.get(PLUGINS_FILE).sha)).toString('utf8'))
+    for (const entry of Object.values(remotePlugins.dependencies ?? {})) {
+      if (typeof entry?.spec === 'string') entry.spec = toPortable(fromPortable(entry.spec))
+    }
+    const union = unionPluginState(local.get(PLUGINS_FILE).state, remotePlugins)
+    const bytes = Buffer.from(stableJson(union), 'utf8')
+    local.set(PLUGINS_FILE, { key: PLUGINS_FILE, hash: gitBlobSha(bytes), bytes, state: union })
+    conflicts.splice(pluginConflict, 1)
+    actions.push({ key: PLUGINS_FILE, action: 'push' }, { key: PLUGINS_FILE, action: 'apply', state: union })
+  }
   const report = {
     push: summarize(actions.filter(a => a.action === 'push').map(a => a.key)),
     pull: summarize(actions.filter(a => a.action === 'pull').map(a => a.key)),
@@ -67,10 +84,14 @@ export async function runOnce(engine, kind, options) {
   const { failed, warnings } = await applyPulls(engine, gh, repo, { actions, remote, remoteSecrets, env, manifest, backups })
   if (backups.used) await backups.prune()
   const nextHashes = nextBase({ local, remote, base, actions, conflicts, failed })
+  const pulledKeys = actions.filter(a => a.action === 'pull' || a.action === 'delete-local' || a.action === 'apply').map(a => a.key)
   const result = {
     ok: true, kind, at: new Date().toISOString(), ...report, warnings,
     backupDir: backups.used ? backups.dir : null,
+    // Pulled plugins or profile configuration take effect through a recomposition that may need a window reload.
+    reloadSuggested: pulledKeys.some(key => key === 'plugins/plugins.json' || key.startsWith('profile/') || key.startsWith('plugins/local/')),
   }
+  // Any completed sync settles the choice about a backup made elsewhere; pendingChoice is not carried over.
   await engine.store.saveState({
     repo: repoKey(repo), head, base: Object.fromEntries(nextHashes), conflicts, lastSync: result.at, lastResult: result,
   })

@@ -18,28 +18,32 @@ window.__ModuleLoader__.load({
         connect: '连接 GitHub',
         edit: '编辑',
         syncNow: '立即同步',
-        syncing: '正在同步…',
-        restoring: '正在恢复…',
+        running: { sync: '正在同步…', merge: '正在合并…', restore: '正在恢复…', resolve: '正在处理冲突…' },
         lastSynced: '{time} 已同步',
         neverSynced: '尚未同步',
-        lastFailed: '{time} 同步失败：{message}',
+        failed: { sync: '{time} 同步失败：{message}', restore: '{time} 恢复失败：{message}' },
         tokenLabel: 'GitHub 令牌',
-        tokenHint: '在 GitHub › Settings › Developer settings › Fine-grained tokens 新建，仓库选择 dsh-backup（或 All repositories，以便自动创建），权限给 Contents 读写和 Administration 读写。令牌只保存在本机。',
+        tokenHint: '新建 Fine-grained token：仓库选 dsh-backup（还没有这个仓库时选 All repositories，插件会自动创建），权限给 Contents 和 Administration 读写。令牌只保存在本机。',
+        tokenLink: '去 GitHub 新建令牌',
         tokenSaved: '已保存的令牌（留空则不更换）',
         repoLabel: '仓库',
         repoHint: '留空会使用并自动创建私有仓库 {login}/dsh-backup。',
         repoPlaceholder: 'owner/dsh-backup',
         passLabel: '同步口令',
-        passHint: 'API Key 和 .env 用这个口令加密后再上传。其他电脑恢复时要输入同一个口令。口令不会上传，忘了就无法解开已备份的密钥。',
+        passHint: 'API Key 和 .env 用这个口令加密后再上传，其他电脑要输入同一个口令。口令不会上传，忘了就无法解开已备份的密钥。',
+        passEmpty: '不填口令则不同步 API Key。',
         passSaved: '已设置（留空则不更换）',
         save: '连接',
         saving: '正在验证…',
         cancel: '取消',
         disconnect: '断开连接',
-        disconnectConfirm: '断开后本机会删除令牌和口令，GitHub 上的备份保留。确定断开？',
+        disconnectHint: '删除本机保存的令牌和口令，GitHub 上的备份保留。',
+        disconnectConfirm: '确定断开？之后要重新输入令牌和口令才能同步。',
         preview: '预览同步',
         previewAction: '预览…',
         previewLoading: '正在比较…',
+        previewAgain: '重新比较',
+        previewClose: '收起',
         previewEmpty: '本机和 GitHub 已一致。',
         previewPush: '将上传',
         previewPull: '将下载到本机',
@@ -47,45 +51,63 @@ window.__ModuleLoader__.load({
         previewDeleteLocal: '将从本机移除（先备份）',
         previewConflicts: '两边都改了，需要你选择',
         autoSync: '自动同步',
+        autoPaused: '处理完上方“GitHub 上已有备份”的提示后才会开始自动同步。',
         off: '关闭',
+        on: '开启',
         minutes: '{n} 分钟',
         hour: '1 小时',
-        mode: '本机',
+        mode: '同步方向',
         twoWay: '双向同步',
         backupOnly: '只上传',
         modeHint: '双向同步会把其他电脑的改动拉到本机；只上传时 GitHub 的改动只在恢复时应用。',
         restore: '从 GitHub 恢复',
-        restoreHint: '用 GitHub 上的版本覆盖本机所有不同的内容，并装好备份里记录的插件。被覆盖的文件会先备份到本机。',
+        restoreHint: '本机和 GitHub 不同的内容一律用 GitHub 的版本，并装好备份里记录的插件；GitHub 上没有、只在本机有的内容会上传。被覆盖的文件先备份到本机。',
         restoreAction: '恢复…',
-        restoreConfirm: '用 GitHub 上的备份覆盖本机设置、API Key、技能和插件？本机被覆盖的文件会先备份。',
+        restoreConfirm: '用 GitHub 上的备份覆盖本机不同的设置、API Key、技能和插件？被覆盖的文件会先备份。',
         secrets: '同步 API Key',
         secretsHint: '加密同步 .credentials.yaml 里的 API Key 和 .env；不包含 {excluded}（各电脑自带）。',
+        passNeeded: '开启前请先在“编辑”里设置同步口令。',
         skills: '同步技能',
         skillsHint: '同步 ~/.dsh/skills 里你自己的技能；其他应用链接进来的技能不会同步。',
-        on: '开启',
-        passNeeded: '开启前请先在“编辑”里设置同步口令。',
         contents: '同步内容',
         contentsBody: '模型与供应商、插件配置（cordis.patch.yml）、AGENTS.md、已装插件清单、本地开发插件的源码、技能，以及加密后的 API Key。会话记录和登录状态不同步。',
+        agentTool: '在会话里也可以说“同步一下配置”，Agent 会调用 github_sync 工具。',
         localBackups: '本机备份',
         localBackupsHint: '同步覆盖或删除本机文件前，原文件保存在这里，保留最近 20 次。',
         show: '显示',
-        conflictTitle: '有 {n} 项两边都改了',
-        conflictBody: '这些内容在本机和 GitHub 上都有改动，自动同步已跳过它们：{items}',
-        keepLocal: '保留本机',
-        keepRemote: '使用 GitHub',
-        warnings: '部分内容没有应用：',
-        restartHint: '插件或配置有变化，可能需要重新打开窗口才能看到。',
-        agentTool: '在会话里也可以说“同步一下配置”，Agent 会调用 github_sync 工具。',
         foundBackup: 'GitHub 上已有备份',
-        foundBackupBody: '{repo} 里有 {time} 从 {host} 上传的备份。新电脑一般选“从 GitHub 恢复”；如果本机也有要保留的设置，选“合并”，两边都改过的内容会让你逐项选择。',
+        foundBackupBody: '{repo} 里有 {time} 从 {host} 上传的备份。新电脑选“从 GitHub 恢复”；本机也有要保留的设置时选“合并”：只在一边有的内容两边都保留，两边不同的内容会列出来让你选用哪一边。',
+        foundBackupBodyBare: '{repo} 里已有备份。新电脑选“从 GitHub 恢复”；本机也有要保留的设置时选“合并”：只在一边有的内容两边都保留，两边不同的内容会列出来让你选用哪一边。',
+        offerNoPass: '没有填同步口令，这次不会恢复 API Key。需要的话先点“编辑”填入口令。',
         restoreNow: '从 GitHub 恢复',
         mergeInstead: '合并',
         later: '稍后',
+        conflictTitle: '有 {n} 项两边都改了',
+        conflictBody: '这些内容在本机和 GitHub 上都有改动，自动同步已跳过：{items}。选择后会对这些项一起生效。',
+        keepLocal: '全部保留本机',
+        keepRemote: '全部使用 GitHub',
+        done: { sync: '同步完成：', merge: '合并完成：', restore: '恢复完成：', resolve: '冲突已处理：' },
+        resultUp: '上传 {n} 项',
+        resultDown: '下载 {n} 项',
+        resultNone: '没有变化',
+        listSep: '、',
+        restartHint: '插件或配置有变化，如果界面没有更新，请重新打开窗口。',
+        warnings: '以下内容没有应用，下次同步会重试：',
+        warning: {
+          'plugin-install': '安装插件 {name} 失败',
+          'plugin-remove': '卸载插件 {name} 失败',
+          'plugin-enable': '启用插件 {name} 失败',
+          'plugin-disable': '停用插件 {name} 失败',
+          'plugin-folder-missing': '插件 {name} 的本地文件夹不存在，也无法从 Git 克隆',
+          'no-plugin-manager': '当前配置没有插件管理功能，插件未安装',
+          'apply-failed': '{item} 写入失败',
+          'secret-missing': '{item} 在 GitHub 上的加密文件里缺失',
+          'secrets-failed': 'API Key 写入失败',
+        },
         ok: '好',
         confirm: '确定',
         loading: '正在读取同步状态…',
         created: '已创建私有仓库 {repo}。',
-        firstSyncStarted: '已连接，正在进行首次备份。',
         kind: {
           'api-key': 'API Key {name}', env: '环境变量 {name}', 'profile-patch': '插件配置', 'home-patch': '全局配置',
           compatibility: '插件兼容记录', agents: 'AGENTS.md', plugins: '已装插件清单', skill: '技能 {name}',
@@ -101,13 +123,14 @@ window.__ModuleLoader__.load({
           'repo-missing': '仓库不存在，或令牌看不到它。',
           'public-repo': '备份仓库必须是私有仓库。',
           'wrong-passphrase': '同步口令和这个备份使用的不一致。',
-          'need-passphrase': '要同步 API Key，请先设置同步口令。',
+          'need-passphrase': '这个备份里有加密的 API Key，请填写同步口令。',
           'not-connected': '还没有连接 GitHub。',
           busy: '已有同步正在进行。',
           format: '这个备份由更新版本的插件写入，请先更新插件。',
           'too-large': '备份仓库文件太多，无法读取。',
           'missing-host': '插件后台还没有加载，请完全退出并重新打开 DeepSeek Harness。',
-          failed: '操作失败：{message}',
+          offline: '暂时连不上插件后台，正在重试。',
+          failed: '{message}',
         },
       },
       en: {
@@ -117,28 +140,32 @@ window.__ModuleLoader__.load({
         connect: 'Connect GitHub',
         edit: 'Edit',
         syncNow: 'Sync now',
-        syncing: 'Syncing…',
-        restoring: 'Restoring…',
+        running: { sync: 'Syncing…', merge: 'Merging…', restore: 'Restoring…', resolve: 'Resolving conflicts…' },
         lastSynced: 'Synced {time}',
         neverSynced: 'Not synced yet',
-        lastFailed: 'Sync failed {time}: {message}',
+        failed: { sync: 'Sync failed {time}: {message}', restore: 'Restore failed {time}: {message}' },
         tokenLabel: 'GitHub token',
-        tokenHint: 'Create one in GitHub › Settings › Developer settings › Fine-grained tokens for the dsh-backup repository (or All repositories, so it can be created), with Contents and Administration read and write. The token stays on this computer.',
+        tokenHint: 'Create a fine-grained token for the dsh-backup repository (or All repositories when it does not exist yet, so the plugin can create it) with Contents and Administration read and write. The token stays on this computer.',
+        tokenLink: 'Create a token on GitHub',
         tokenSaved: 'Saved token (leave empty to keep it)',
         repoLabel: 'Repository',
         repoHint: 'Leave empty to use, and create, the private repository {login}/dsh-backup.',
         repoPlaceholder: 'owner/dsh-backup',
         passLabel: 'Sync passphrase',
-        passHint: 'API keys and .env are encrypted with this passphrase before upload. Enter the same passphrase on other computers. It is never uploaded; without it the backed-up keys cannot be decrypted.',
+        passHint: 'API keys and .env are encrypted with this passphrase before upload; enter the same one on other computers. It is never uploaded; without it the backed-up keys cannot be decrypted.',
+        passEmpty: 'Without a passphrase, API keys are not synced.',
         passSaved: 'Set (leave empty to keep it)',
         save: 'Connect',
         saving: 'Checking…',
         cancel: 'Cancel',
         disconnect: 'Disconnect',
-        disconnectConfirm: 'Disconnecting deletes the token and passphrase from this computer. The backup on GitHub stays. Disconnect?',
+        disconnectHint: 'Deletes the token and passphrase saved on this computer. The backup on GitHub stays.',
+        disconnectConfirm: 'Disconnect? You will need the token and passphrase again to sync.',
         preview: 'Preview sync',
         previewAction: 'Preview…',
         previewLoading: 'Comparing…',
+        previewAgain: 'Compare again',
+        previewClose: 'Hide',
         previewEmpty: 'This computer and GitHub match.',
         previewPush: 'Upload',
         previewPull: 'Download to this computer',
@@ -146,45 +173,63 @@ window.__ModuleLoader__.load({
         previewDeleteLocal: 'Remove from this computer (backed up first)',
         previewConflicts: 'Changed on both sides; you choose',
         autoSync: 'Automatic sync',
+        autoPaused: 'Automatic sync starts after you answer "GitHub already has a backup" above.',
         off: 'Off',
+        on: 'On',
         minutes: '{n} min',
         hour: '1 hour',
-        mode: 'This computer',
+        mode: 'Direction',
         twoWay: 'Two-way',
         backupOnly: 'Upload only',
         modeHint: 'Two-way brings changes from other computers here; with Upload only, GitHub\'s changes apply only when you restore.',
         restore: 'Restore from GitHub',
-        restoreHint: 'Replace everything that differs with GitHub\'s version and install the plugins the backup lists. Replaced files are backed up on this computer first.',
+        restoreHint: 'Everything that differs takes GitHub\'s version and the plugins the backup lists are installed; items only this computer has are uploaded. Replaced files are backed up on this computer first.',
         restoreAction: 'Restore…',
-        restoreConfirm: 'Replace this computer\'s settings, API keys, skills and plugins with the backup on GitHub? Replaced files are backed up first.',
+        restoreConfirm: 'Replace this computer\'s differing settings, API keys, skills and plugins with the backup on GitHub? Replaced files are backed up first.',
         secrets: 'Sync API keys',
         secretsHint: 'Encrypts and syncs the API keys in .credentials.yaml and .env, except {excluded}, which each computer keeps.',
+        passNeeded: 'Set a sync passphrase under Edit first.',
         skills: 'Sync skills',
         skillsHint: 'Syncs your own skills in ~/.dsh/skills; skills other apps link in are left out.',
-        on: 'On',
-        passNeeded: 'Set a sync passphrase under Edit first.',
         contents: 'What is synced',
         contentsBody: 'Models and providers, plugin configuration (cordis.patch.yml), AGENTS.md, the installed plugin list, sources of locally developed plugins, skills, and encrypted API keys. Sessions and sign-ins are not synced.',
+        agentTool: 'You can also ask in a session to sync your settings; the agent uses the github_sync tool.',
         localBackups: 'Local backups',
         localBackupsHint: 'Files a sync replaces or removes are kept here first; the last 20 syncs are kept.',
         show: 'Show',
-        conflictTitle: '{n} items changed on both sides',
-        conflictBody: 'These changed both here and on GitHub, so automatic sync skipped them: {items}',
-        keepLocal: 'Keep this computer\'s',
-        keepRemote: 'Use GitHub\'s',
-        warnings: 'Some items were not applied:',
-        restartHint: 'Plugins or configuration changed; reopen the window if something does not appear.',
-        agentTool: 'You can also ask in a session to sync your settings; the agent uses the github_sync tool.',
         foundBackup: 'GitHub already has a backup',
-        foundBackupBody: '{repo} holds a backup uploaded from {host} on {time}. On a new computer, choose Restore from GitHub; to keep settings from this computer too, choose Merge, and you pick a side for anything both changed.',
+        foundBackupBody: '{repo} holds a backup uploaded from {host} on {time}. On a new computer, choose Restore from GitHub. To keep this computer\'s settings too, choose Merge: items only one side has are kept on both, and items that differ are listed for you to pick a side.',
+        foundBackupBodyBare: '{repo} already holds a backup. On a new computer, choose Restore from GitHub. To keep this computer\'s settings too, choose Merge: items only one side has are kept on both, and items that differ are listed for you to pick a side.',
+        offerNoPass: 'No sync passphrase was entered, so API keys will not be restored. Choose Edit to add it first.',
         restoreNow: 'Restore from GitHub',
         mergeInstead: 'Merge',
         later: 'Later',
+        conflictTitle: '{n} items changed on both sides',
+        conflictBody: 'These changed both here and on GitHub, so automatic sync skipped them: {items}. Your choice applies to all of them.',
+        keepLocal: 'Keep all from this computer',
+        keepRemote: 'Use all from GitHub',
+        done: { sync: 'Sync finished: ', merge: 'Merge finished: ', restore: 'Restore finished: ', resolve: 'Conflicts resolved: ' },
+        resultUp: '{n} uploaded',
+        resultDown: '{n} downloaded',
+        resultNone: 'no changes',
+        listSep: ', ',
+        restartHint: 'Plugins or configuration changed; reopen the window if something does not update.',
+        warnings: 'These were not applied; the next sync retries them:',
+        warning: {
+          'plugin-install': 'Could not install plugin {name}',
+          'plugin-remove': 'Could not remove plugin {name}',
+          'plugin-enable': 'Could not enable plugin {name}',
+          'plugin-disable': 'Could not disable plugin {name}',
+          'plugin-folder-missing': 'The local folder of plugin {name} is missing and could not be cloned',
+          'no-plugin-manager': 'This profile has no Plugin Manager, so plugins were not installed',
+          'apply-failed': 'Could not write {item}',
+          'secret-missing': '{item} is missing from the encrypted file on GitHub',
+          'secrets-failed': 'Could not write API keys',
+        },
         ok: 'OK',
         confirm: 'Confirm',
         loading: 'Reading sync status…',
         created: 'Created the private repository {repo}.',
-        firstSyncStarted: 'Connected. The first backup is running.',
         kind: {
           'api-key': 'API key {name}', env: 'Environment variable {name}', 'profile-patch': 'Plugin configuration',
           'home-patch': 'Global configuration', compatibility: 'Plugin compatibility', agents: 'AGENTS.md',
@@ -200,13 +245,14 @@ window.__ModuleLoader__.load({
           'repo-missing': 'The repository does not exist, or the token cannot see it.',
           'public-repo': 'The backup repository must be private.',
           'wrong-passphrase': 'The sync passphrase does not match the one this backup uses.',
-          'need-passphrase': 'Set a sync passphrase to sync API keys.',
+          'need-passphrase': 'This backup holds encrypted API keys; enter its sync passphrase.',
           'not-connected': 'GitHub is not connected.',
           busy: 'A sync is already running.',
           format: 'A newer version of the plugin wrote this backup. Update the plugin first.',
           'too-large': 'The backup repository has too many files to read.',
           'missing-host': 'The plugin\'s Host half is not loaded. Quit DeepSeek Harness completely and open it again.',
-          failed: 'Failed: {message}',
+          offline: 'Cannot reach the plugin\'s Host half; retrying.',
+          failed: '{message}',
         },
       },
     }
@@ -247,14 +293,22 @@ window.__ModuleLoader__.load({
     .dgs-list li::before{content:'·';margin-right:6px;color:var(--dsw-alias-label-tertiary)}
     .dgs-group{font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary);margin-top:6px}
     .dgs-group:first-child{margin-top:0}
-    .dgs-alert{display:flex;flex-direction:column;gap:10px;margin-top:16px;padding:12px 14px;border-radius:var(--dsw-radius-md);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent);font-size:13px;line-height:20px}
-    .dgs-alert[data-error]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)}
+    .dgs-alerts{display:flex;flex-direction:column;gap:8px;padding-bottom:16px;border-bottom:.5px solid var(--dsw-alias-border-l2)}
+    .dgs-alert{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);font-size:13px;line-height:20px}
+    .dgs-alert[data-tone=warn]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent)}
+    .dgs-alert[data-tone=error]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)}
     .dgs-alert p{margin:0;overflow-wrap:anywhere}
     .dgs-alert .dgs-form-actions{justify-content:flex-start}
+    .dgs-confirm{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);font-size:13px;line-height:20px}
+    .dgs-confirm[data-danger]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)}
+    .dgs-confirm p{margin:0}
+    .dgs-btn[data-danger]{background:var(--dsw-alias-state-error-primary);color:#fff}
+    .dgs-a{color:var(--dsw-alias-link,var(--dsw-alias-brand-primary));text-decoration:none}
+    @media (hover:hover){.dgs-a:hover{text-decoration:underline}}
     .dgs-spin{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:dgs-spin .8s linear infinite}
     @keyframes dgs-spin{to{transform:rotate(360deg)}}
     @media (prefers-reduced-motion:reduce){.dgs-spin{animation:none}}
-    @media (max-width:767px){.dgs-row:not([data-stack]){flex-wrap:wrap}.dgs-text{padding-right:0;flex-basis:100%}}
+    @media (max-width:767px){.dgs-row:not([data-stack]){flex-wrap:wrap}.dgs-text{padding-right:0;flex-basis:100%}.dgs-seg{display:flex;width:100%;flex-wrap:nowrap}.dgs-seg button{flex:1 1 0;min-width:0;padding:0 4px}}
     `
 
     // Fragment of client.js: Host requests and a shared, polled status store.
@@ -294,6 +348,7 @@ window.__ModuleLoader__.load({
         for (const listener of [...this.listeners]) listener()
       },
       set(value) {
+        if (value === null || typeof value !== 'object' || typeof value.connected !== 'boolean') return
         this.value = value
         this.error = undefined
         this.publish()
@@ -303,7 +358,12 @@ window.__ModuleLoader__.load({
         if (this.inflight !== undefined) return this.inflight
         this.inflight = api('status')
           .then((value) => { this.set(value) })
-          .catch((error) => { this.error = error; this.publish(); this.schedule() })
+          .catch((error) => {
+            // Keep the last status on screen but say it is stale.
+            this.error = this.value === undefined ? error : Object.assign(new Error(error.message), { code: 'offline' })
+            this.publish()
+            this.schedule()
+          })
           .finally(() => { this.inflight = undefined })
         return this.inflight
       },
@@ -350,33 +410,64 @@ window.__ModuleLoader__.load({
       const date = new Date(iso)
       if (Number.isNaN(date.getTime())) return ''
       const now = new Date()
-      const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      const pad = n => String(n).padStart(2, '0')
+      const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`
       if (date.toDateString() === now.toDateString()) return time
-      return `${date.toLocaleDateString([], { month: 'numeric', day: 'numeric' })} ${time}`
+      const day = `${date.getMonth() + 1}/${date.getDate()}`
+      return date.getFullYear() === now.getFullYear() ? `${day} ${time}` : `${date.getFullYear()}/${day} ${time}`
     }
     
+    /** Translated text for an error code; unknown codes show the Host's message. */
     function errorText(t, error) {
       const code = error?.code ?? 'failed'
       const message = error?.message ?? String(error)
       const key = `error.${code}`
       const text = t(key, { message })
-      return text === key ? t('error.failed', { message }) : text
+      return text === key ? message : text
     }
     
     function itemText(t, item) {
       const label = t(`kind.${item.kind}`, { name: item.name })
       return item.count > 1 ? `${label}${t('files', { n: item.count })}` : label
     }
+    
+    /** Same naming as describe() in host/items.js, for one repository key. */
+    function keyText(t, key) {
+      if (typeof key !== 'string' || key === '') return ''
+      let kind = 'file'
+      let name = key
+      let m
+      if (key.startsWith('secret:credentials/')) { kind = 'api-key'; name = key.slice(19) }
+      else if (key.startsWith('secret:env/')) { kind = 'env'; name = key.slice(11) }
+      else if (key === 'profile/cordis.patch.yml') kind = 'profile-patch'
+      else if (key === 'home/cordis.patch.yml') kind = 'home-patch'
+      else if (key === 'profile/compatibility.json') kind = 'compatibility'
+      else if (key === 'home/AGENTS.md') kind = 'agents'
+      else if (key === 'plugins/plugins.json') kind = 'plugins'
+      else if ((m = /^home\/skills\/([^/]+)\//u.exec(key)) !== null) { kind = 'skill'; name = m[1] }
+      else if ((m = /^plugins\/local\/([^/]+)\/(.+)$/u.exec(key)) !== null) { kind = 'file'; name = `${m[1].replace('__', '/')}/${m[2]}` }
+      return t(`kind.${kind}`, { name })
+    }
+    
+    /** One structured warning from the Host as a translated line, with its detail for diagnosis. */
+    function warningText(t, warning) {
+      if (typeof warning === 'string') return warning
+      const key = `warning.${warning.code}`
+      const text = t(key, { name: warning.name ?? '', item: keyText(t, warning.key) })
+      const head = text === key ? String(warning.code) : text
+      return warning.detail ? `${head}（${warning.detail}）` : head
+    }
 
     // Fragment of client.js: small controls copied in spirit from the host settings rows.
+    const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new'
     
-    function Row({ title, desc, descState, strong, stack, children }) {
+    function Row({ title, desc, descState, strong, stack, live, children }) {
       return h('div', { className: 'dgs-row', 'data-stack': stack ? '' : undefined },
         h('div', { className: 'dgs-text' },
           h('div', { className: 'dgs-title', 'data-strong': strong ? '' : undefined }, title),
           desc !== undefined && desc !== null && desc !== '' && h('div', {
             className: 'dgs-desc', 'data-error': descState === 'error' ? '' : undefined, 'data-ok': descState === 'ok' ? '' : undefined,
-            role: descState === 'error' ? 'alert' : undefined,
+            'aria-live': live ? 'polite' : undefined,
           }, desc)),
         children)
     }
@@ -389,13 +480,18 @@ window.__ModuleLoader__.load({
         }, option.label)))
     }
     
-    function LinkButton({ children, onClick, disabled, danger, busy }) {
-      return h('button', { type: 'button', className: 'dgs-link', onClick, disabled, 'data-danger': danger ? '' : undefined, 'aria-busy': busy || undefined },
-        busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), children)
-    }
+    const LinkButton = React.forwardRef(function LinkButton({ children, onClick, disabled, danger, busy, expanded }, ref) {
+      return h('button', {
+        ref, type: 'button', className: 'dgs-link', onClick, disabled, 'data-danger': danger ? '' : undefined,
+        'aria-busy': busy || undefined, 'aria-expanded': expanded,
+      }, busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), children)
+    })
     
-    function Alert({ error, children }) {
-      return h('div', { className: 'dgs-alert', 'data-error': error ? '' : undefined, role: error ? 'alert' : 'status' }, children)
+    /** tone: 'warn' for decisions waiting on the user, otherwise neutral; error for failures. */
+    function Alert({ error, tone, children }) {
+      return h('div', {
+        className: 'dgs-alert', 'data-tone': error ? 'error' : tone ?? 'info', role: error ? 'alert' : 'status',
+      }, children)
     }
     
     function ItemList({ t, groups }) {
@@ -428,6 +524,7 @@ window.__ModuleLoader__.load({
           const result = await api('connect', body)
           statusStore.set(result.status)
           onDone(result)
+          void statusStore.refresh()
         } catch (caught) {
           setError(caught)
         } finally {
@@ -436,8 +533,14 @@ window.__ModuleLoader__.load({
       }
       const field = (id, label, hint, input) => h('div', { className: 'dgs-field' },
         h('label', { className: 'dgs-label', htmlFor: id }, label), input, hint && h('div', { className: 'dgs-desc' }, hint))
-      return h('form', { className: 'dgs-panel', onSubmit: submit },
-        field(ids.token, t('tokenLabel'), t('tokenHint'), h('input', {
+      const tokenHint = h(React.Fragment, null, t('tokenHint'), ' ',
+        h('a', { className: 'dgs-a', href: TOKEN_URL, target: '_blank', rel: 'noreferrer' }, t('tokenLink')))
+      const passHint = passphrase === '' && !status?.hasPassphrase ? `${t('passHint')} ${t('passEmpty')}` : t('passHint')
+      return h('form', {
+        className: 'dgs-panel', onSubmit: submit,
+        onKeyDown: (event) => { if (event.key === 'Escape' && !busy) { event.stopPropagation(); onCancel() } },
+      },
+        field(ids.token, t('tokenLabel'), tokenHint, h('input', {
           id: ids.token, className: 'dgs-input', type: 'password', autoComplete: 'off', spellCheck: false, value: token,
           placeholder: connected ? t('tokenSaved') : 'github_pat_…', onChange: e => setToken(e.target.value), autoFocus: true,
         })),
@@ -445,7 +548,7 @@ window.__ModuleLoader__.load({
           id: ids.repo, className: 'dgs-input', type: 'text', autoComplete: 'off', spellCheck: false, value: repo,
           placeholder: t('repoPlaceholder'), onChange: e => setRepo(e.target.value),
         })),
-        field(ids.pass, t('passLabel'), t('passHint'), h('input', {
+        field(ids.pass, t('passLabel'), passHint, h('input', {
           id: ids.pass, className: 'dgs-input', type: 'password', autoComplete: 'new-password', value: passphrase,
           placeholder: status?.hasPassphrase ? t('passSaved') : '', onChange: e => setPassphrase(e.target.value),
         })),
@@ -456,17 +559,41 @@ window.__ModuleLoader__.load({
             busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), busy ? t('saving') : t('save'))))
     }
 
-    // Fragment of client.js: the Sync & backup settings page.
+    // Fragment of client.js: the Sync & backup settings page. Prompts follow the Host's status,
+    // so they survive closing Settings; only transient feedback lives in component state.
+    
+    function InlineConfirm({ t, text, danger, onConfirm, onCancel }) {
+      const ref = React.useRef(null)
+      React.useEffect(() => { ref.current?.focus() }, [])
+      return h('div', { className: 'dgs-confirm', 'data-danger': danger ? '' : undefined, role: 'alertdialog', 'aria-label': text,
+        onKeyDown: (event) => { if (event.key === 'Escape') { event.stopPropagation(); onCancel() } } },
+      h('p', null, text),
+      h('div', { className: 'dgs-form-actions' },
+        h(LinkButton, { onClick: onCancel }, t('cancel')),
+        h('button', { ref, type: 'button', className: 'dgs-btn', 'data-danger': danger ? '' : undefined, onClick: onConfirm }, t('confirm'))))
+    }
+    
+    function ResultSummary({ t, result }) {
+      const count = list => (Array.isArray(list) ? list.length : 0)
+      const up = count(result.push) + count(result.deleteRemote)
+      const down = count(result.pull) + count(result.deleteLocal)
+      const parts = []
+      if (up > 0) parts.push(t('resultUp', { n: up }))
+      if (down > 0) parts.push(t('resultDown', { n: down }))
+      const text = parts.length === 0 ? t('resultNone') : parts.join(t('listSep'))
+      return h('span', null, `${t(`done.${result.kind}`)}${text}${result.reloadSuggested ? ` ${t('restartHint')}` : ''}`)
+    }
     
     function SyncSection({ t }) {
-      const { value: status, error: loadError } = useSyncExternalStore(statusStore.subscribe, statusStore.getSnapshot)
+      const { value: status, error: pollError } = useSyncExternalStore(statusStore.subscribe, statusStore.getSnapshot)
+      const loadError = pollError
       const [editing, setEditing] = useState(false)
-      const [offer, setOffer] = useState(null)
-      const [notice, setNotice] = useState(null)
       const [actionError, setActionError] = useState(null)
       const [confirming, setConfirming] = useState(null)
       const [preview, setPreview] = useState(null)
       const [previewBusy, setPreviewBusy] = useState(false)
+      const [created, setCreated] = useState(null)
+      const syncRef = React.useRef(null)
     
       if (status === undefined) {
         return h('div', { className: 'dgs' }, h(Row, {
@@ -475,32 +602,37 @@ window.__ModuleLoader__.load({
         }))
       }
     
-      const running = status.running
-      const busy = running !== null && running !== undefined
+      const running = status.running ?? null
+      const busy = running !== null && running !== 'preview'
+      const locked = running !== null || previewBusy
       const guard = action => async (...args) => {
         setActionError(null)
-        try { await action(...args) } catch (error) { setActionError(error) }
+        try {
+          await action(...args)
+        } catch (error) {
+          // Another sync (automatic or from the agent) already runs: show it instead of an error.
+          if (error?.code === 'busy') await statusStore.refresh()
+          else setActionError(error)
+        }
       }
+      const operate = (name, body) => guard(async () => {
+        setConfirming(null)
+        setPreview(null)
+        await startOperation(name, body)
+        syncRef.current?.focus()
+      })
       const save = guard(async patch => statusStore.set(await api('settings', patch)))
-      const sync = guard(async () => { setPreview(null); await startOperation('sync') })
-      const restore = guard(async () => { setConfirming(null); setOffer(null); setPreview(null); await startOperation('restore') })
-      const resolve = guard(async choice => startOperation('resolve', { choice }))
-      const disconnect = guard(async () => { setConfirming(null); statusStore.set(await api('disconnect')) })
+      const disconnect = guard(async () => {
+        setConfirming(null); setPreview(null); setCreated(null); setEditing(false)
+        statusStore.set(await api('disconnect'))
+      })
       const runPreview = guard(async () => {
         setPreviewBusy(true)
         try { setPreview(await api('preview')) } finally { setPreviewBusy(false) }
       })
-    
       const onConnected = (result) => {
         setEditing(false)
-        if (result === null) return
-        const repoName = `${result.repo.owner}/${result.repo.name}`
-        if (result.remoteHasData) {
-          setOffer({ repo: repoName, time: formatTime(result.remoteUpdatedAt), host: result.remoteUpdatedBy ?? '?' })
-        } else {
-          setNotice(result.created ? `${t('created', { repo: repoName })} ${t('firstSyncStarted')}` : t('firstSyncStarted'))
-          void sync()
-        }
+        setCreated(result.created ? `${result.repo.owner}/${result.repo.name}` : null)
       }
     
       const repoText = status.repo ? `github://${status.repo.owner}/${status.repo.name}` : ''
@@ -508,49 +640,58 @@ window.__ModuleLoader__.load({
       let headerDesc
       let headerState
       if (!status.connected) headerDesc = t('notConnected')
-      else if (running === 'restore') headerDesc = `${t('restoring')} · ${repoText}`
-      else if (busy) headerDesc = `${t('syncing')} · ${repoText}`
+      else if (busy) headerDesc = `${t(`running.${running}`)} · ${repoText}`
       else if (last?.ok === false) {
-        headerDesc = t('lastFailed', { time: formatTime(last.at), message: errorText(t, last.error) })
+        headerDesc = t(`failed.${last.kind === 'restore' ? 'restore' : 'sync'}`, { time: formatTime(last.at), message: errorText(t, last.error) })
         headerState = 'error'
       } else headerDesc = `${status.lastSync ? t('lastSynced', { time: formatTime(status.lastSync) }) : t('neverSynced')} · ${repoText}`
     
-      const header = h(Row, { title: t('title'), strong: true, desc: headerDesc, descState: headerState },
+      const header = h(Row, { title: t('title'), strong: true, desc: headerDesc, descState: headerState, live: true },
         h('div', { className: 'dgs-actions' }, status.connected
           ? [
-              h(LinkButton, { key: 'sync', onClick: sync, disabled: busy, busy: busy && running !== 'preview' }, busy ? t('syncing') : t('syncNow')),
-              h(LinkButton, { key: 'edit', onClick: () => setEditing(!editing), disabled: busy }, t('edit')),
+              h(LinkButton, { key: 'sync', ref: syncRef, onClick: operate('sync'), disabled: locked || status.pendingChoice !== null, busy }, busy ? t(`running.${running}`) : t('syncNow')),
+              h(LinkButton, { key: 'edit', onClick: () => setEditing(!editing), disabled: busy, expanded: editing }, t('edit')),
             ]
           : !editing && h('button', { type: 'button', className: 'dgs-btn', onClick: () => setEditing(true) }, t('connect'))))
     
       const alerts = []
-      if (actionError !== null) alerts.push(h(Alert, { key: 'err', error: true }, h('p', null, errorText(t, actionError))))
-      if (notice !== null && !busy && last?.ok !== false) alerts.push(h(Alert, { key: 'notice' }, h('p', null, notice),
-        h('div', { className: 'dgs-form-actions' }, h(LinkButton, { onClick: () => setNotice(null) }, t('ok')))))
-      if (offer !== null) alerts.push(h(Alert, { key: 'offer' },
-        h('p', null, h('strong', null, t('foundBackup'))), h('p', null, t('foundBackupBody', offer)),
-        h('div', { className: 'dgs-form-actions' },
-          h('button', { type: 'button', className: 'dgs-btn', onClick: restore, disabled: busy }, t('restoreNow')),
-          h(LinkButton, { onClick: () => { setOffer(null); void sync() }, disabled: busy }, t('mergeInstead')),
-          h(LinkButton, { onClick: () => setOffer(null) }, t('later')))))
-      if (status.conflicts.length > 0 && !busy) alerts.push(h(Alert, { key: 'conflicts' },
+      if (pollError?.code === 'offline') alerts.push(h(Alert, { key: 'offline', error: true }, h('p', null, errorText(t, pollError))))
+      if (actionError !== null) alerts.push(h(Alert, { key: 'err', error: true }, h('p', null, errorText(t, actionError)),
+        h('div', { className: 'dgs-form-actions' }, h(LinkButton, { onClick: () => setActionError(null) }, t('ok')))))
+      if (created !== null && status.connected) alerts.push(h(Alert, { key: 'created' }, h('p', null, t('created', { repo: created })),
+        h('div', { className: 'dgs-form-actions' }, h(LinkButton, { onClick: () => setCreated(null) }, t('ok')))))
+      const pending = status.pendingChoice
+      if (status.connected && pending !== null && !busy) {
+        alerts.push(h(Alert, { key: 'offer', tone: 'warn' },
+          h('p', null, h('strong', null, t('foundBackup'))),
+          h('p', null, t(pending.updatedBy ? 'foundBackupBody' : 'foundBackupBodyBare', {
+            repo: `${status.repo.owner}/${status.repo.name}`, time: formatTime(pending.updatedAt), host: pending.updatedBy ?? '',
+          })),
+          !status.hasPassphrase && h('p', null, t('offerNoPass')),
+          h('div', { className: 'dgs-form-actions' },
+            h('button', { type: 'button', className: 'dgs-btn', onClick: operate('restore') }, t('restoreNow')),
+            h(LinkButton, { onClick: operate('merge') }, t('mergeInstead')),
+            pending.dismissed !== true && h(LinkButton, { onClick: guard(async () => statusStore.set(await api('dismiss'))) }, t('later')))))
+      }
+      if (status.connected && status.conflicts.length > 0 && !busy) alerts.push(h(Alert, { key: 'conflicts', tone: 'warn' },
         h('p', null, h('strong', null, t('conflictTitle', { n: status.conflicts.length }))),
-        h('p', null, t('conflictBody', { items: status.conflicts.map(item => itemText(t, item)).join('、') })),
+        h('p', null, t('conflictBody', { items: status.conflicts.map(item => itemText(t, item)).join(t('listSep')) })),
         h('div', { className: 'dgs-form-actions' },
-          h(LinkButton, { onClick: () => resolve('local') }, t('keepLocal')),
-          h(LinkButton, { onClick: () => resolve('remote') }, t('keepRemote')))))
-      if (last?.ok === true && Array.isArray(last.warnings) && last.warnings.length > 0 && !busy) alerts.push(h(Alert, { key: 'warn', error: true },
-        h('p', null, t('warnings')), h('ul', { className: 'dgs-list' }, last.warnings.slice(0, 8).map(w => h('li', { key: w }, w)))))
-      if (confirming !== null) alerts.push(h(Alert, { key: 'confirm', error: confirming === 'disconnect' },
-        h('p', null, t(confirming === 'restore' ? 'restoreConfirm' : 'disconnectConfirm')),
-        h('div', { className: 'dgs-form-actions' },
-          h('button', { type: 'button', className: 'dgs-btn', onClick: confirming === 'restore' ? restore : disconnect }, t('confirm')),
-          h(LinkButton, { onClick: () => setConfirming(null) }, t('cancel')))))
+          h(LinkButton, { onClick: operate('resolve', { choice: 'local' }) }, t('keepLocal')),
+          h(LinkButton, { onClick: operate('resolve', { choice: 'remote' }) }, t('keepRemote')))))
+      if (status.connected && last?.ok === true && !busy && status.conflicts.length === 0 && last.kind !== 'preview') {
+        const warnings = Array.isArray(last.warnings) ? last.warnings : []
+        alerts.push(h(Alert, { key: 'result' },
+          h('p', null, h(ResultSummary, { t, result: last })),
+          warnings.length > 0 && h(React.Fragment, null,
+            h('p', null, t('warnings')),
+            h('ul', { className: 'dgs-list' }, warnings.slice(0, 8).map((w, i) => h('li', { key: i }, warningText(t, w)))))))
+      }
     
       const top = h(React.Fragment, null, header,
         editing && h('div', { className: 'dgs-row', 'data-stack': '' },
           h(ConnectForm, { t, status, onDone: onConnected, onCancel: () => setEditing(false) })),
-        alerts.length > 0 && h('div', { style: { paddingBottom: 16, borderBottom: '.5px solid var(--dsw-alias-border-l2)' } }, alerts))
+        alerts.length > 0 && h('div', { className: 'dgs-alerts' }, alerts))
       if (!status.connected) {
         return h('div', { className: 'dgs' }, top, h(Row, { title: t('contents'), desc: t('contentsBody') }))
       }
@@ -558,12 +699,18 @@ window.__ModuleLoader__.load({
       const s = status.settings
       const excluded = s.excludeSecrets.length > 0 ? s.excludeSecrets.join(', ') : '—'
       const minutes = n => (n === 60 ? t('hour') : t('minutes', { n }))
+      const confirmRow = (name, text, danger, onConfirm) => confirming === name && h(InlineConfirm, {
+        t, text, danger, onConfirm, onCancel: () => setConfirming(null),
+      })
       return h('div', { className: 'dgs' }, top,
         h(Row, { title: t('preview'), stack: preview !== null },
           preview === null
-            ? h(LinkButton, { onClick: runPreview, disabled: busy || previewBusy, busy: previewBusy }, previewBusy ? t('previewLoading') : t('previewAction'))
-            : h(ItemList, { t, groups: preview })),
-        h(Row, { title: t('autoSync') }, h(Segmented, {
+            ? h(LinkButton, { onClick: runPreview, disabled: locked, busy: previewBusy }, previewBusy ? t('previewLoading') : t('previewAction'))
+            : h(React.Fragment, null, h(ItemList, { t, groups: preview }),
+              h('div', { className: 'dgs-form-actions' },
+                h(LinkButton, { onClick: () => setPreview(null) }, t('previewClose')),
+                h(LinkButton, { onClick: runPreview, disabled: locked, busy: previewBusy }, t('previewAgain'))))),
+        h(Row, { title: t('autoSync'), desc: pending !== null ? t('autoPaused') : undefined }, h(Segmented, {
           label: t('autoSync'), value: s.interval, disabled: busy,
           options: [0, 3, 15, 30, 60].map(n => ({ value: n, label: n === 0 ? t('off') : minutes(n) })),
           onChange: interval => save({ interval }),
@@ -573,8 +720,10 @@ window.__ModuleLoader__.load({
           options: [{ value: 'two-way', label: t('twoWay') }, { value: 'backup-only', label: t('backupOnly') }],
           onChange: mode => save({ mode }),
         })),
-        h(Row, { title: t('restore'), desc: t('restoreHint') },
-          h(LinkButton, { onClick: () => setConfirming('restore'), disabled: busy }, t('restoreAction'))),
+        h(Row, { title: t('restore'), desc: t('restoreHint'), stack: confirming === 'restore' },
+          confirming === 'restore'
+            ? confirmRow('restore', t('restoreConfirm'), false, operate('restore'))
+            : h(LinkButton, { onClick: () => setConfirming('restore'), disabled: locked }, t('restoreAction'))),
         h(Row, { title: t('secrets'), desc: status.hasPassphrase ? t('secretsHint', { excluded }) : t('passNeeded') }, h(Segmented, {
           label: t('secrets'), value: s.syncSecrets, disabled: busy || (!status.hasPassphrase && !s.syncSecrets),
           options: [{ value: false, label: t('off') }, { value: true, label: t('on') }],
@@ -588,8 +737,10 @@ window.__ModuleLoader__.load({
         h(Row, { title: t('contents'), desc: `${t('contentsBody')} ${t('agentTool')}` }),
         h(Row, { title: t('localBackups'), desc: t('localBackupsHint') },
           h(LinkButton, { onClick: guard(() => api('reveal')) }, t('show'))),
-        h(Row, { title: t('disconnect') },
-          h(LinkButton, { danger: true, onClick: () => setConfirming('disconnect'), disabled: busy }, t('disconnect'))))
+        h(Row, { title: t('disconnect'), desc: t('disconnectHint'), stack: confirming === 'disconnect' },
+          confirming === 'disconnect'
+            ? confirmRow('disconnect', t('disconnectConfirm'), true, disconnect)
+            : h(LinkButton, { danger: true, onClick: () => setConfirming('disconnect'), disabled: busy }, t('disconnect'))))
     }
     
     function SyncIcon({ size = 16 }) {
