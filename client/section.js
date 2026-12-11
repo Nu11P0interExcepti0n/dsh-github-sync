@@ -80,6 +80,13 @@ function StatusCard({ t, status, busy, running, onSync, onEdit, onConnect, editi
     notices.length > 0 && h('div', { className: 'dgs-card-notices' }, notices))
 }
 
+/** A plugin title in the page's language; the Host sends { en, zh, ... }. */
+function localTitle(t, title) {
+  if (typeof title === 'string') return title
+  const lang = t('lang')
+  return title?.[lang] ?? Object.entries(title ?? {}).find(([key]) => key.startsWith(lang))?.[1] ?? title?.en ?? ''
+}
+
 /** One "what to sync" row with the names it covers on this computer. */
 function CategoryRow({ t, id, on, onChange, disabled, inv, status }) {
   let detail = null
@@ -97,9 +104,9 @@ function CategoryRow({ t, id, on, onChange, disabled, inv, status }) {
       detail = [inv.skills.length === 0 ? t('inv.none') : t('inv.skills', { n: inv.skills.length, names: nameList(t, inv.skills, 4) }),
         inv.linkedSkills.length > 0 && t('inv.linked', { n: inv.linkedSkills.length })].filter(Boolean).join(' · ')
     } else if (id === 'plugins') {
-      const names = inv.plugins.map(p => p.title)
+      const names = inv.plugins.map(p => localTitle(t, p.title))
       detail = [names.length === 0 ? t('inv.none') : t('inv.plugins', { n: names.length, names: nameList(t, names, 3) }),
-        inv.localPlugins.length > 0 && t('inv.localPlugins', { names: inv.localPlugins.map(p => p.title).join(t('listSep')) })].filter(Boolean).join(' · ')
+        inv.localPlugins.length > 0 && t('inv.localPlugins', { names: inv.localPlugins.map(p => localTitle(t, p.title)).join(t('listSep')) })].filter(Boolean).join(' · ')
     }
   }
   return h(Row, { title: t(`category.${id}`), desc, detail },

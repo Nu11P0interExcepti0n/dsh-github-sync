@@ -1,6 +1,7 @@
 // Fragment of client.js (see build.sh). Nested groups are flattened to dotted keys at registration.
 const DICTS = {
   zh: {
+    lang: 'zh',
     nav: '同步与备份',
     title: 'GitHub 同步',
     card: {
@@ -239,6 +240,7 @@ const DICTS = {
     },
   },
   en: {
+    lang: 'en',
     nav: 'Sync & backup',
     title: 'GitHub sync',
     card: {

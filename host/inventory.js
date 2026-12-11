@@ -15,7 +15,13 @@ const SETTINGS_FILES = env => [
   ['compatibility', join(env.profileDir, 'compatibility.json')],
 ]
 
-const titleOf = (bundle, name) => bundle?.meta?.title ?? name
+/** A plugin's display title: Plugin Manager gives a string or a per-language object such as { en, zh }. */
+function titleOf(bundle, name) {
+  const title = bundle?.meta?.title
+  if (typeof title === 'string' && title !== '') return { en: title }
+  if (title !== null && typeof title === 'object' && typeof title.en === 'string') return title
+  return { en: name }
+}
 
 /**
  * @param bundles - Plugin Manager's listBundles() result, or null when unavailable.
@@ -24,10 +30,15 @@ export async function inventory(env, bundles) {
   const settings = []
   for (const [kind, path] of SETTINGS_FILES(env)) if (await lstatOptional(path) !== undefined) settings.push(kind)
 
-  const secrets = [...(await readSecretItems(env.home, [])).keys()].map((id) => {
+  // One entry per name: a key can sit in both .credentials.yaml and .env.
+  const secrets = []
+  const seen = new Set()
+  for (const id of (await readSecretItems(env.home, [])).keys()) {
     const [kind, name] = id.split('/')
-    return { name, env: kind === 'env', excluded: env.excludeSecrets.includes(name) }
-  })
+    if (seen.has(name)) continue
+    seen.add(name)
+    secrets.push({ name, env: kind === 'env', excluded: env.excludeSecrets.includes(name) })
+  }
 
   const skills = []
   const linkedSkills = []

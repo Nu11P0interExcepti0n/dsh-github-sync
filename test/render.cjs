@@ -32,8 +32,8 @@ const inv = {
   settings: ['profile-patch', 'agents'],
   secrets: [{ name: 'DEEPSEEK_API_KEY', env: false, excluded: false }, { name: 'CC_SWITCH_DSH_PROXY_KEY', env: false, excluded: false }, { name: 'MAGPIE_GATEWAY_KEY', env: true, excluded: true }],
   skills: [], linkedSkills: Array.from({ length: 100 }, (_, i) => `s${i}`),
-  plugins: [{ name: 'dsh-context', title: 'Context', enabled: true }, { name: '@deepseek-ai/dsh-cua-bundle', title: 'Computer Use', enabled: true, official: true }],
-  localPlugins: [{ name: '@local/dsh-screenshot', title: '截图', enabled: true }],
+  plugins: [{ name: 'dsh-context', title: { en: 'dsh-context' }, enabled: true }, { name: '@deepseek-ai/dsh-cua-bundle', title: { en: 'Computer Use', zh: '电脑操作' }, enabled: true, official: true }],
+  localPlugins: [{ name: '@local/dsh-screenshot', title: { en: 'Screenshot', zh: '截图' }, enabled: true }],
 }
 const base = { version: 2, connected: true, login: 'me', repo: { owner: 'me', name: 'dsh-backup', branch: 'main' }, hasPassphrase: true,
   settings: { interval: 15, mode: 'two-way', categories: { settings: true, secrets: true, skills: true, plugins: true }, excludeSecrets: ['MAGPIE_GATEWAY_KEY'], backupInterval: 1440, backupKeep: 30 },
