@@ -1,0 +1,4 @@
+.DS_Store
+*.sync-tmp
+client.js.tmp
+node_modules/

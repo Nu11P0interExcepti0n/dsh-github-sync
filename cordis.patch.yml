@@ -1,0 +1,8 @@
+- insert:
+    - id: local-github-sync
+      name: '@local/dsh-github-sync'
+      config:
+        # Largest single file (bytes) synced from skills and local plugin folders.
+        maxFileBytes: 5242880
+        # How many local backup folders of replaced files to keep.
+        keepBackups: 20

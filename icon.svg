@@ -1,0 +1,11 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M27.5 18a9.5 9.5 0 0 1-16.9 5.95M8.5 18a9.5 9.5 0 0 1 16.9-5.95" stroke="url(#dsh_ghsync_icon_grad)" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M25.9 7.6v4.9h-4.9M10.1 28.4v-4.9H15" stroke="url(#dsh_ghsync_icon_grad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="18" cy="18" r="2.6" fill="#51CFDB"/>
+  <defs>
+    <linearGradient id="dsh_ghsync_icon_grad" x1="8" y1="8" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#67C7FE"/>
+      <stop offset="1" stop-color="#3F77D8"/>
+    </linearGradient>
+  </defs>
+</svg>
