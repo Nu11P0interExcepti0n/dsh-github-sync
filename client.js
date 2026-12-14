@@ -57,6 +57,7 @@ window.__ModuleLoader__.load({
           localFiles: '{name}：没有 Git 远程，同步源码',
           sourceShort: '源码',
           failed: '读取本机内容失败，稍后会自动重试',
+          selfNote: '{name}（本插件）不随同步：每台电脑要先装好它才能同步，同步时也不会重装它自己',
           keyLeftTitle: '各电脑自带，不同步',
         },
         localNote: '不需要 GitHub',
@@ -300,6 +301,7 @@ window.__ModuleLoader__.load({
           localFiles: '{name}: no Git remote, source is synced',
           sourceShort: 'source',
           failed: 'Could not read what this computer holds; it is retried shortly',
+          selfNote: '{name} (this plugin) is not synced: each computer installs it before it can sync, and a sync never reinstalls itself',
           keyLeftTitle: 'Each computer has its own; not synced',
         },
         localNote: 'No GitHub needed',
@@ -1600,6 +1602,12 @@ window.__ModuleLoader__.load({
         } else {
           chips.push({ label: `${name} · ${t('inv.sourceShort')}`, title: t('inv.localFiles', { name }) })
         }
+      }
+      // This plugin: shown, struck through like a key left out, with the reason under the chips.
+      if (inv.selfPlugin) {
+        const name = localTitle(t, inv.selfPlugin.title)
+        chips.push({ label: name, muted: true, title: t('inv.selfNote', { name }) })
+        return { chips, note: t('inv.selfNote', { name }) }
       }
       return { chips }
     }

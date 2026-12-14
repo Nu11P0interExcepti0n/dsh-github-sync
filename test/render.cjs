@@ -33,6 +33,7 @@ const inv = {
   secrets: [{ name: 'DEEPSEEK_API_KEY', env: false, excluded: false }, { name: 'CC_SWITCH_DSH_PROXY_KEY', env: false, excluded: false }, { name: 'MAGPIE_GATEWAY_KEY', env: true, excluded: true }],
   skills: [], linkedSkills: Array.from({ length: 100 }, (_, i) => `s${i}`),
   plugins: [{ name: 'dsh-context', title: { en: 'dsh-context' }, enabled: true }, { name: '@deepseek-ai/dsh-cua-bundle', title: { en: 'Computer Use', zh: '电脑操作' }, enabled: true, official: true }],
+  selfPlugin: { name: '@local/dsh-github-sync', title: { en: 'GitHub sync', zh: 'GitHub 同步' } },
   localPlugins: [{ name: '@local/dsh-screenshot', title: { en: 'Screenshot', zh: '截图' }, enabled: true, via: 'git', url: 'https://github.com/Nu11P0interExcepti0n/dsh-screenshot.git', unpushed: 0, dirty: false }, { name: '@local/notes', title: { en: 'notes' }, enabled: true, via: 'files', url: null, unpushed: null, dirty: false }],
 }
 const base = { version: 2, connected: true, login: 'me', repo: { owner: 'me', name: 'dsh-backup', branch: 'main' }, hasPassphrase: true,

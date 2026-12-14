@@ -59,7 +59,8 @@ export async function inventory(env, bundles) {
     plugins.push({ name, title: titleOf(byName.get(name), name), enabled: selected.has(name) })
   }
   // Local-folder plugins: synced as a link when the folder has a Git remote, else with their source.
-  // This plugin itself is not synced (another computer installs it before it can sync), so it is not listed.
+  // This plugin itself is not synced: another computer must install it before it can sync, and a
+  // sync reinstalling the plugin that runs it would stop that sync. It is listed apart, as not synced.
   const localPluginsHere = (await localPlugins(manifest, env.profileDir, env.selfName, env.selfDir))
     .filter(plugin => !plugin.self && plugin.name !== env.selfName).map(plugin => ({
     name: plugin.name,
@@ -76,7 +77,8 @@ export async function inventory(env, bundles) {
       plugins.push({ name: bundle.name, title: titleOf(bundle, bundle.name), enabled: true, official: true })
     }
   }
-  return { settings, secrets, skills: skills.sort(), linkedSkills: linkedSkills.sort(), plugins, localPlugins: localPluginsHere }
+  const selfPlugin = { name: env.selfName, title: titleOf(byName.get(env.selfName), env.selfName) }
+  return { settings, secrets, skills: skills.sort(), linkedSkills: linkedSkills.sort(), plugins, localPlugins: localPluginsHere, selfPlugin }
 }
 
 /** Sizes and modification times of every file sync reads; equal fingerprints mean nothing changed. */

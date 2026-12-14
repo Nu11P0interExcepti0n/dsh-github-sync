@@ -53,6 +53,7 @@
 - 从 npm 或 Git 仓库安装的插件、打开的官方可选插件：记下安装方式，别的电脑原样安装。
 - 从本地文件夹安装、并且文件夹有 Git 远程的插件：只记录远程地址、分支和提交，**不上传代码**。别的电脑把它克隆到同一位置再安装。有没推送的提交或未提交的改动时，同步结果会提醒你，因为别的电脑拿不到。
 - 从本地文件夹安装、但没有 Git 远程的插件：上传源码（遵守 `.gitignore`，跳过 `node_modules`），别的电脑写回原位置再安装。
+- 本插件自己不随同步：每台电脑要先装好它才能同步，同步过程中也不会重装它自己。设置页里它显示为划掉的标签。
 
 不同步：会话记录、附件、缓存、登录状态。`MAGPIE_GATEWAY_KEY` 默认不同步，因为 Magpie 会在每台电脑上自己写入。没有设置同步口令时，API Key 只留在本机。配置文件里的用户目录存成 `{{DSH_SYNC_HOME}}`，换了用户名也能用。
 
@@ -105,7 +106,7 @@ Sync DeepSeek Harness settings across computers through your own private GitHub 
 - **Preview** shows line differences of configuration files, plugin installs, removals and version changes, and API key changes without values.
 - **Local backups**: keep 3, 7, 14 or 30 (default 14); the version list is collapsed until opened, and any version can be restored by category; export and import `.dshbackup` files. Every sync, restore or import that changes this computer backs it up first.
 
-Plugins installed from npm or a Git repository and official optional bundles are installed the same way elsewhere. A plugin installed from a local folder that has a Git remote syncs as a link (remote, branch, commit) and is cloned on the other computer; its code is not uploaded, and unpushed commits or uncommitted changes are reported. Only a local plugin without a remote has its source uploaded.
+Plugins installed from npm or a Git repository and official optional bundles are installed the same way elsewhere. A plugin installed from a local folder that has a Git remote syncs as a link (remote, branch, commit) and is cloned on the other computer; its code is not uploaded, and unpushed commits or uncommitted changes are reported. Only a local plugin without a remote has its source uploaded. This plugin itself is not synced: each computer installs it before it can sync.
 
 API keys are encrypted with AES-256-GCM using a key derived from your sync passphrase with scrypt; the passphrase is never uploaded.
 

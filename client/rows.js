@@ -145,6 +145,12 @@ function categoryContents(t, id, inv) {
       chips.push({ label: `${name} · ${t('inv.sourceShort')}`, title: t('inv.localFiles', { name }) })
     }
   }
+  // This plugin: shown, struck through like a key left out, with the reason under the chips.
+  if (inv.selfPlugin) {
+    const name = localTitle(t, inv.selfPlugin.title)
+    chips.push({ label: name, muted: true, title: t('inv.selfNote', { name }) })
+    return { chips, note: t('inv.selfNote', { name }) }
+  }
   return { chips }
 }
 

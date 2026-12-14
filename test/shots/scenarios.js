@@ -18,6 +18,7 @@ const inventory = {
   secrets: [{ name: 'DEEPSEEK_API_KEY', env: false, excluded: false }, { name: 'ANTHROPIC_API_KEY', env: false, excluded: false }, { name: 'MAGPIE_GATEWAY_KEY', env: true, excluded: true }],
   skills: ['code-review', 'weekly-report'], linkedSkills: Array.from({ length: 12 }, (_, i) => `linked-${i}`),
   plugins: [{ name: 'dsh-context', title: { en: 'dsh-context' }, enabled: true }, { name: '@deepseek-ai/dsh-cua-bundle', title: { en: 'Computer Use', zh: '电脑操作' }, enabled: true, official: true }],
+  selfPlugin: { name: '@local/dsh-github-sync', title: { en: 'GitHub sync', zh: 'GitHub 同步' } },
   localPlugins: [
     { name: '@local/dsh-screenshot', title: { en: 'Screenshot', zh: '截图' }, enabled: true, via: 'git', url: 'https://github.com/you/dsh-screenshot.git', unpushed: 0, dirty: false },
   ],
