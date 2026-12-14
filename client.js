@@ -69,8 +69,8 @@ window.__ModuleLoader__.load({
         passCurrent: '当前口令',
         passChanged: '口令已更换，GitHub 上的 API Key 已用新口令重新加密。其他电脑下次同步时要输入新口令。',
         passChangeWarn: '更换后 GitHub 上的 API Key 会用新口令重新加密，其他电脑需要改用新口令；之前的本机版本和导出文件仍要用旧口令打开。口令不会上传，忘了就无法解开已备份的 API Key。',
-        changePass: '更改…',
-        setPass: '设置…',
+        changePass: '更改',
+        setPass: '设置',
         passNew: '新口令',
         passConfirm: '再输入一次',
         passMismatch: '两次输入不一致。',
@@ -104,7 +104,7 @@ window.__ModuleLoader__.load({
         disconnectHint: '只删除本机保存的 GitHub 令牌；GitHub 上的备份、本机备份和同步口令都保留。',
         disconnectConfirm: '断开后要重新输入令牌才能同步。确定断开？',
         preview: '预览同步',
-        previewAction: '预览…',
+        previewAction: '预览',
         previewTitle: '同步预览',
         previewLoading: '正在比较本机和 GitHub…',
         previewEmpty: '无需同步：这台电脑与 GitHub 一致。',
@@ -133,7 +133,7 @@ window.__ModuleLoader__.load({
         backupOnly: '只上传',
         restore: '从 GitHub 恢复',
         restoreHint: '不同的内容一律用 GitHub 的版本，并装好备份里的插件。会先自动备份本机。',
-        restoreAction: '恢复…',
+        restoreAction: '恢复',
         restoreConfirm: '用 GitHub 上的备份覆盖本机不同的内容？覆盖前会先自动备份本机。',
         whatToSync: '同步内容',
         category: {
@@ -149,13 +149,11 @@ window.__ModuleLoader__.load({
         },
         passNeeded: '需要先设置同步口令：API Key 加密后才会上传或导出。',
         passMissing: '还没有设置。设置后 API Key 才会加密同步和导出；GitHub 上的备份已有口令时，填那个口令。',
-        exportAction2: '导出…',
         exportTitle: '导出备份',
         exportBody: '选择要导出的内容：',
         exportAction: '导出',
         exportNoPass: '需要先设置同步口令才能导出 API Key。',
         exportEncrypted: '包含 API Key 时整个文件用同步口令加密，导入时要输入口令。',
-        importAction2: '导入…',
         importTitle: '导入备份',
         importBody: '这个备份来自 {meta}。选择要导入的内容：',
         importAction: '导入',
@@ -168,7 +166,7 @@ window.__ModuleLoader__.load({
         every: { 0: '不自动', 15: '每 15 分钟', 60: '每小时', 1440: '每天' },
         backupKeep: '保留',
         backupFolder: '备份文件夹',
-        change: '更改…',
+        change: '更改',
         resetFolder: '恢复默认',
         show: '显示',
         versions: '版本',
@@ -176,7 +174,6 @@ window.__ModuleLoader__.load({
         versionsSummary: '共 {n} 份 · 最近一份：{time}',
         versionRestoreTitle: '恢复这个版本',
         versionRestoreBody: '备份时间 {meta}。选择要恢复的内容：',
-        restoreAction2: '恢复',
         backupNow: '立即备份',
         reason: { auto: '自动备份', manual: '手动备份', 'before-sync': '同步前自动备份', 'before-import': '导入前自动备份', 'before-restore': '恢复版本前自动备份' },
         foundBackupBody: '{repo} 里有 {time} 从 {host} 上传的备份。新电脑选“从 GitHub 恢复”；本机也有要保留的设置时选“合并”：只在一边有的内容两边都保留，两边不同的内容会列出来让你选用哪一边。',
@@ -314,8 +311,8 @@ window.__ModuleLoader__.load({
         passCurrent: 'Current passphrase',
         passChanged: 'Passphrase changed; API keys on GitHub were re-encrypted with it. Other computers need the new one at their next sync.',
         passChangeWarn: 'API keys on GitHub are re-encrypted with the new passphrase, so other computers need it too; earlier local versions and exported files still open with the old one. It is never uploaded; without it, backed-up API keys cannot be decrypted.',
-        changePass: 'Change…',
-        setPass: 'Set…',
+        changePass: 'Change',
+        setPass: 'Set',
         passNew: 'New passphrase',
         passConfirm: 'Enter it again',
         passMismatch: 'The two entries differ.',
@@ -349,7 +346,7 @@ window.__ModuleLoader__.load({
         disconnectHint: 'Only deletes the GitHub token saved on this computer; the backup on GitHub, local backups and the passphrase stay.',
         disconnectConfirm: 'You will need the token again to sync. Disconnect?',
         preview: 'Preview sync',
-        previewAction: 'Preview…',
+        previewAction: 'Preview',
         previewTitle: 'Sync preview',
         previewLoading: 'Comparing this computer with GitHub…',
         previewEmpty: 'Nothing to sync: this computer matches GitHub.',
@@ -378,7 +375,7 @@ window.__ModuleLoader__.load({
         backupOnly: 'Upload only',
         restore: 'Restore from GitHub',
         restoreHint: 'Everything that differs takes GitHub\'s version, and the backup\'s plugins are installed. This computer is backed up first.',
-        restoreAction: 'Restore…',
+        restoreAction: 'Restore',
         restoreConfirm: 'Replace what differs on this computer with the backup on GitHub? This computer is backed up first.',
         whatToSync: 'What to sync',
         category: {
@@ -394,13 +391,11 @@ window.__ModuleLoader__.load({
         },
         passNeeded: 'Set a sync passphrase first: API keys are uploaded or exported only encrypted.',
         passMissing: 'Not set. API keys are synced and exported, encrypted, once you set one; if the backup on GitHub has one, enter that.',
-        exportAction2: 'Export…',
         exportTitle: 'Export backup',
         exportBody: 'Choose what to export:',
         exportAction: 'Export',
         exportNoPass: 'Set a sync passphrase first to export API keys.',
         exportEncrypted: 'With API keys included, the whole file is encrypted with the sync passphrase, which an import asks for.',
-        importAction2: 'Import…',
         importTitle: 'Import backup',
         importBody: 'This backup is from {meta}. Choose what to import:',
         importAction: 'Import',
@@ -413,7 +408,7 @@ window.__ModuleLoader__.load({
         every: { 0: 'Never', 15: 'Every 15 min', 60: 'Hourly', 1440: 'Daily' },
         backupKeep: 'Keep',
         backupFolder: 'Backup folder',
-        change: 'Change…',
+        change: 'Change',
         resetFolder: 'Use default',
         show: 'Show',
         versions: 'Versions',
@@ -421,7 +416,6 @@ window.__ModuleLoader__.load({
         versionsSummary: '{n} in all · latest {time}',
         versionRestoreTitle: 'Restore this version',
         versionRestoreBody: 'Backed up {meta}. Choose what to restore:',
-        restoreAction2: 'Restore',
         backupNow: 'Back up now',
         reason: { auto: 'Automatic backup', manual: 'Manual backup', 'before-sync': 'Before a sync', 'before-import': 'Before an import', 'before-restore': 'Before restoring a version' },
         foundBackupBody: '{repo} holds a backup uploaded from {host} on {time}. On a new computer, choose Restore from GitHub. To keep this computer\'s settings too, choose Merge: items only one side has are kept on both, and items that differ are listed for you to pick a side.',
@@ -1427,7 +1421,7 @@ window.__ModuleLoader__.load({
         info?.needsPassphrase
           ? h('button', { key: 'unlock', type: 'button', className: 'dgs-btn', disabled: passphrase === '', onClick: () => describe(passphrase) }, t('unlock'))
           : h('button', { key: 'apply', type: 'button', className: 'dgs-btn', disabled: !canApply || busy, onClick: apply },
-            busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), source.kind === 'file' ? t('importAction') : t('restoreAction2')),
+            busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), source.kind === 'file' ? t('importAction') : t('restoreAction')),
       ]
       return h(Modal, { key: 'form', title, onClose: () => { if (!busy) onClose(null) }, footer },
         body, error !== null && h('p', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error)))
@@ -1825,7 +1819,7 @@ window.__ModuleLoader__.load({
         })),
         h(Row, { title: t('backupKeep'), desc: t('backupKeepHint') }, h(Segmented, {
           label: t('backupKeep'), value: s.backupKeep,
-          options: [10, 30, 100].map(n => ({ value: n, label: t('copies', { n }) })),
+          options: [3, 7, 14, 30].map(n => ({ value: n, label: t('copies', { n }) })),
           onChange: backupKeep => save({ backupKeep }),
         })))
       // While a found backup waits for Restore or Merge, the card holds those choices; the rows would repeat them.
@@ -1839,7 +1833,7 @@ window.__ModuleLoader__.load({
         })),
         pending === null && h(Row, { title: t('restore'), desc: t('restoreHint'), stack: confirming === 'restore' },
           confirming === 'restore'
-            ? h(InlineConfirm, { t, text: t('restoreConfirm'), confirmLabel: t('restoreAction2'), onConfirm: operate('restore'), onCancel: () => setConfirming(null) })
+            ? h(InlineConfirm, { t, text: t('restoreConfirm'), confirmLabel: t('restoreAction'), onConfirm: operate('restore'), onCancel: () => setConfirming(null) })
             : h(LinkButton, { onClick: () => setConfirming('restore'), disabled: running !== null }, t('restoreAction'))))
     
       const whatSection = h(Section, { title: t('whatToSync'), icon: 'layers', footer: t('notSynced'), aside: h('span', { className: 'dgs-section-note' }, t(status.hasPassphrase ? 'whatToSyncNote' : 'whatToSyncNoteNoPass')) },
@@ -1862,8 +1856,8 @@ window.__ModuleLoader__.load({
           h(LinkButton, { key: 'show', onClick: guard(() => api('reveal')) }, t('show')),
         ]),
         h(Row, { title: t('exportImport'), desc: t('exportImportHint') }, [
-          h(LinkButton, { key: 'export', onClick: () => setDialog({ kind: 'export' }) }, t('exportAction2')),
-          h(LinkButton, { key: 'import', onClick: () => pickBackupFile(file => setDialog({ kind: 'apply', source: { kind: 'file', file } })), disabled: running !== null }, t('importAction2')),
+          h(LinkButton, { key: 'export', onClick: () => setDialog({ kind: 'export' }) }, t('exportAction')),
+          h(LinkButton, { key: 'import', onClick: () => pickBackupFile(file => setDialog({ kind: 'apply', source: { kind: 'file', file } })), disabled: running !== null }, t('importAction')),
         ]))
     
       const advancedSection = h(Section, { title: t('section.advanced'), icon: 'secrets' },

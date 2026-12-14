@@ -11,7 +11,7 @@
 - **按类别开关**：设置与模型、API Key、技能、插件，每类下面列出本机实际有哪些内容。
 - **预览看差异**：配置文件逐行显示增删；插件清单显示安装、卸载、换版本；API Key 只说明增改删，不显示值。
 - **两台电脑都改过**：自动同步跳过这些项，等你看完差异再选用哪一边。
-- **本机备份**：保留 10 / 30 / 100 份（默认 30），版本列表默认收起、展开后可按类别恢复任一份；导出、导入 `.dshbackup` 文件。
+- **本机备份**：保留 3 / 7 / 14 / 30 份（默认 14），版本列表默认收起、展开后可按类别恢复任一份；导出、导入 `.dshbackup` 文件。
 - **改动前先备份**：同步、恢复或导入改动本机之前，自动备份一份，弄错了可以从“版本”里退回。
 
 ## 功能截图
@@ -95,7 +95,7 @@ Sync DeepSeek Harness settings across computers through your own private GitHub 
 - **GitHub sync**: Sync now, preview differences, two-way or upload only, restore from GitHub. GitHub keeps only the latest state.
 - **Per-category switches**: settings and models, API keys, skills, plugins, each listing what this computer holds.
 - **Preview** shows line differences of configuration files, plugin installs, removals and version changes, and API key changes without values.
-- **Local backups**: keep 10, 30 or 100 (default 30); the version list is collapsed until opened, and any version can be restored by category; export and import `.dshbackup` files. Every sync, restore or import that changes this computer backs it up first.
+- **Local backups**: keep 3, 7, 14 or 30 (default 14); the version list is collapsed until opened, and any version can be restored by category; export and import `.dshbackup` files. Every sync, restore or import that changes this computer backs it up first.
 
 Plugins installed from npm or a Git repository and official optional bundles are installed the same way elsewhere. A plugin installed from a local folder that has a Git remote syncs as a link (remote, branch, commit) and is cloned on the other computer; its code is not uploaded, and unpushed commits or uncommitted changes are reported. Only a local plugin without a remote has its source uploaded.
 

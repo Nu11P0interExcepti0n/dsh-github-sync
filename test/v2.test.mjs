@@ -92,10 +92,10 @@ try {
   await new Promise(r => setTimeout(r, 1050))
   const manual = await C.engine.run('backup', { reason: 'manual' }); assert.ok(manual.name !== null, 'manual backup is always written')
   // Local backups prune to the chosen count
-  await C.engine.store.updateSettings({ backupKeep: 10 })
-  for (let i = 0; i < 11; i += 1) { await C.engine.run('backup', { reason: 'manual' }); await new Promise(r => setTimeout(r, 1020)) }
-  assert.equal((await listC()).length, 10)
-  await assert.rejects(C.engine.store.updateSettings({ backupKeep: 3 }), RangeError)
+  await C.engine.store.updateSettings({ backupKeep: 7 })
+  for (let i = 0; i < 8; i += 1) { await C.engine.run('backup', { reason: 'manual' }); await new Promise(r => setTimeout(r, 1020)) }
+  assert.equal((await listC()).length, 7)
+  await assert.rejects(C.engine.store.updateSettings({ backupKeep: 10 }), RangeError)
   // Custom backup folder
   await C.engine.store.updateSettings({ backupDir: join(T, 'my-backups') }); await C.engine.run('backup', { reason: 'manual' })
   assert.equal((await readdir(join(T, 'my-backups'))).length, 1)
@@ -108,7 +108,11 @@ try {
   // Old settings migrate to categories and to the current choices
   await writeFile(join(C.home, 'storages', 'github-sync', 'settings.json'), JSON.stringify({ syncSecrets: false, syncSkills: true, interval: 3, backupInterval: 360, backupKeep: 7 }))
   const migrated = await C.store.settings(); assert.deepEqual(migrated.categories, { settings: true, secrets: false, skills: true, plugins: true })
-  assert.equal(migrated.interval, 15); assert.equal(migrated.backupInterval, undefined, 'one schedule now'); assert.equal(migrated.backupKeep, 10)
+  assert.equal(migrated.interval, 15); assert.equal(migrated.backupInterval, undefined, 'one schedule now'); assert.equal(migrated.backupKeep, 7)
+  await writeFile(join(C.home, 'storages', 'github-sync', 'settings.json'), JSON.stringify({ backupKeep: 100 }))
+  assert.equal((await C.store.settings()).backupKeep, 30, 'old 100 becomes 30')
+  await writeFile(join(C.home, 'storages', 'github-sync', 'settings.json'), JSON.stringify({}))
+  assert.equal((await C.store.settings()).backupKeep, 14, 'default is 14')
   // Sync off but backups on: the backup schedule becomes the one schedule
   await writeFile(join(C.home, 'storages', 'github-sync', 'settings.json'), JSON.stringify({ interval: 0, backupInterval: 1440 }))
   assert.equal((await C.store.settings()).interval, 1440)

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "GitHub 同步",
-    "description": "把 DeepSeek Harness 的配置同步到你自己的私有 GitHub 仓库，也可以备份到本机。在 设置 › 同步与备份 里点“连接 GitHub”，填入 GitHub 令牌（Fine-grained token，Contents 和 Administration 读写）和同步口令；仓库留空会自动创建私有仓库 dsh-backup。同步内容分四类，可分别开关：设置与模型（cordis.patch.yml、AGENTS.md）、API Key（.credentials.yaml 和 .env，用口令 AES-256-GCM 加密，MAGPIE_GATEWAY_KEY 等各电脑自带的密钥默认不同步）、~/.dsh/skills 里你自己的技能、插件（新电脑上自动安装；本地文件夹里的插件有 Git 远程时只同步链接、到时克隆，没有远程才上传源码）。会话记录和登录状态不同步。一个自动时间（关闭、15 分钟、每小时、每天）同时管本机备份和 GitHub 同步；页面上还有“立即同步”、“预览同步”（逐项看差异）、双向同步或只上传、从 GitHub 恢复，GitHub 上只保留最新一份；两边都改过的内容会让你选用哪一边。本机备份可保留 10、30 或 100 份，可以导出、导入 .dshbackup 文件，更改备份文件夹，并从版本列表恢复任一份。同步、恢复或导入改动本机前，都会先自动备份。新电脑装好本插件后连接同一仓库、输入同一口令，选“从 GitHub 恢复”即可。Agent 可以通过 github_sync 工具查看状态、预览、同步或立即备份。令牌和口令只保存在本机的 .credentials.yaml。"
+    "description": "把 DeepSeek Harness 的配置同步到你自己的私有 GitHub 仓库，也可以备份到本机。在 设置 › 同步与备份 里点“连接 GitHub”，填入 GitHub 令牌（Fine-grained token，Contents 和 Administration 读写）和同步口令；仓库留空会自动创建私有仓库 dsh-backup。同步内容分四类，可分别开关：设置与模型（cordis.patch.yml、AGENTS.md）、API Key（.credentials.yaml 和 .env，用口令 AES-256-GCM 加密，MAGPIE_GATEWAY_KEY 等各电脑自带的密钥默认不同步）、~/.dsh/skills 里你自己的技能、插件（新电脑上自动安装；本地文件夹里的插件有 Git 远程时只同步链接、到时克隆，没有远程才上传源码）。会话记录和登录状态不同步。一个自动时间（关闭、15 分钟、每小时、每天）同时管本机备份和 GitHub 同步；页面上还有“立即同步”、“预览同步”（逐项看差异）、双向同步或只上传、从 GitHub 恢复，GitHub 上只保留最新一份；两边都改过的内容会让你选用哪一边。本机备份可保留 3、7、14 或 30 份，可以导出、导入 .dshbackup 文件，更改备份文件夹，并从版本列表恢复任一份。同步、恢复或导入改动本机前，都会先自动备份。新电脑装好本插件后连接同一仓库、输入同一口令，选“从 GitHub 恢复”即可。Agent 可以通过 github_sync 工具查看状态、预览、同步或立即备份。令牌和口令只保存在本机的 .credentials.yaml。"
   }
 }

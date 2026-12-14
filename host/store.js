@@ -14,12 +14,12 @@ export const CREDENTIAL_KEY = 'github-sync/default'
  * keeps only the latest state. Local edits still upload about a minute after they happen.
  */
 export const INTERVALS = [0, 15, 60, 1440]
-/** Local versions kept. GitHub keeps one, the latest; each local version is a few kilobytes. */
-export const BACKUP_KEEP = [10, 30, 100]
+/** Local versions kept. GitHub keeps one, the latest. */
+export const BACKUP_KEEP = [3, 7, 14, 30]
 /** Values earlier versions saved, mapped to the nearest current choice. */
 const MIGRATE = {
   interval: { 3: 15, 5: 15, 30: 60 },
-  backupKeep: { 3: 10, 7: 10, 14: 30 },
+  backupKeep: { 10: 7, 100: 30 },
 }
 
 export const DEFAULT_SETTINGS = {
@@ -29,7 +29,7 @@ export const DEFAULT_SETTINGS = {
   mode: 'two-way',
   categories: { settings: true, secrets: true, skills: true, plugins: true },
   excludeSecrets: ['MAGPIE_GATEWAY_KEY'],
-  backupKeep: 30,
+  backupKeep: 14,
   backupDir: null,
 }
 

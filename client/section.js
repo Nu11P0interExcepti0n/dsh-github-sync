@@ -124,7 +124,7 @@ function SyncSection({ t }) {
     })),
     h(Row, { title: t('backupKeep'), desc: t('backupKeepHint') }, h(Segmented, {
       label: t('backupKeep'), value: s.backupKeep,
-      options: [10, 30, 100].map(n => ({ value: n, label: t('copies', { n }) })),
+      options: [3, 7, 14, 30].map(n => ({ value: n, label: t('copies', { n }) })),
       onChange: backupKeep => save({ backupKeep }),
     })))
   // While a found backup waits for Restore or Merge, the card holds those choices; the rows would repeat them.
@@ -138,7 +138,7 @@ function SyncSection({ t }) {
     })),
     pending === null && h(Row, { title: t('restore'), desc: t('restoreHint'), stack: confirming === 'restore' },
       confirming === 'restore'
-        ? h(InlineConfirm, { t, text: t('restoreConfirm'), confirmLabel: t('restoreAction2'), onConfirm: operate('restore'), onCancel: () => setConfirming(null) })
+        ? h(InlineConfirm, { t, text: t('restoreConfirm'), confirmLabel: t('restoreAction'), onConfirm: operate('restore'), onCancel: () => setConfirming(null) })
         : h(LinkButton, { onClick: () => setConfirming('restore'), disabled: running !== null }, t('restoreAction'))))
 
   const whatSection = h(Section, { title: t('whatToSync'), icon: 'layers', footer: t('notSynced'), aside: h('span', { className: 'dgs-section-note' }, t(status.hasPassphrase ? 'whatToSyncNote' : 'whatToSyncNoteNoPass')) },
@@ -161,8 +161,8 @@ function SyncSection({ t }) {
       h(LinkButton, { key: 'show', onClick: guard(() => api('reveal')) }, t('show')),
     ]),
     h(Row, { title: t('exportImport'), desc: t('exportImportHint') }, [
-      h(LinkButton, { key: 'export', onClick: () => setDialog({ kind: 'export' }) }, t('exportAction2')),
-      h(LinkButton, { key: 'import', onClick: () => pickBackupFile(file => setDialog({ kind: 'apply', source: { kind: 'file', file } })), disabled: running !== null }, t('importAction2')),
+      h(LinkButton, { key: 'export', onClick: () => setDialog({ kind: 'export' }) }, t('exportAction')),
+      h(LinkButton, { key: 'import', onClick: () => pickBackupFile(file => setDialog({ kind: 'apply', source: { kind: 'file', file } })), disabled: running !== null }, t('importAction')),
     ]))
 
   const advancedSection = h(Section, { title: t('section.advanced'), icon: 'secrets' },

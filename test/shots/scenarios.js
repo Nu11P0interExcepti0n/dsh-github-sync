@@ -8,7 +8,7 @@ const backups = [
 
 const baseStatus = {
   version: 2, connected: true, login: 'you', repo: { owner: 'you', name: 'dsh-backup', branch: 'main' }, hasPassphrase: true,
-  settings: { interval: 60, mode: 'two-way', categories: { settings: true, secrets: true, skills: true, plugins: true }, excludeSecrets: ['MAGPIE_GATEWAY_KEY'], backupKeep: 30 },
+  settings: { interval: 60, mode: 'two-way', categories: { settings: true, secrets: true, skills: true, plugins: true }, excludeSecrets: ['MAGPIE_GATEWAY_KEY'], backupKeep: 14 },
   running: null, lastSync: minutesAgo(3), lastResult: null, pendingChoice: null, conflicts: [], nextCheckAt: inMinutes(57),
   backupDir: '~/Documents/deepseek-harness/backups', backupDirCustom: false, backups, lastBackup: backups[0].at, backupError: null, canChooseFolder: true,
 }
