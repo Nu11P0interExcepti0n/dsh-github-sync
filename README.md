@@ -16,7 +16,28 @@
 
 ## 功能截图
 
-<!-- screenshots -->
+![同步与备份设置页](docs/images/page.png)
+
+*设置 › 同步与备份：顶部是同步状态；下面依次是自动时间与保留份数、GitHub 同步、同步内容（列出本机实际有哪些内容）、本机备份和高级设置。*
+
+![预览同步](docs/images/preview.png)
+
+*预览同步：左边按“下载 / 上传”分组列出要变的项，右边是逐行差异；插件清单显示要安装或打开的插件，API Key 只说明改了哪个，不显示值。*
+
+![本机备份版本](docs/images/versions.png)
+
+*本机备份的版本列表默认收起，展开后每一份都能按类别恢复。*
+
+![新电脑发现已有备份](docs/images/new-computer.png)
+
+*新电脑连上已有备份时，自动同步会先暂停，等你选“从 GitHub 恢复”或“合并”。*
+
+<details>
+<summary>深色主题</summary>
+
+![深色主题](docs/images/page-dark.png)
+
+</details>
 
 ## 同步哪些内容
 
@@ -57,7 +78,10 @@ API Key 用 AES-256-GCM 加密，密钥由同步口令经 scrypt（N=32768, r=8,
 node test/sync.test.mjs && node test/v2.test.mjs && node test/diff.test.mjs \
   && node test/local-plugins.test.mjs && node test/passphrase.test.mjs && node test/review.test.mjs
 node test/render.cjs zh   # 把页面各状态渲染成文字检查
+node test/safety.test.mjs # 数据安全与安全性回归测试
 ```
+
+截图用 `test/shots/` 生成：在一个临时目录里放好 npm 上的 `react@18.3.1`、`react-dom@18.3.1` 和 DSH 的主题 CSS（`design-platform.css`、`base.css` 等），然后运行 `test/shots/capture.sh <临时目录> <输出目录> connected preview versions newComputer connected:dark`。页面用的是真实的 `client.js` 和 DSH 自己的样式，数据来自 `test/shots/scenarios.js`。
 
 ---
 

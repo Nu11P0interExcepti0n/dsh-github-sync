@@ -1866,7 +1866,7 @@ window.__ModuleLoader__.load({
           h(LinkButton, { key: 'import', onClick: () => pickBackupFile(file => setDialog({ kind: 'apply', source: { kind: 'file', file } })), disabled: running !== null }, t('importAction2')),
         ]))
     
-      const advancedSection = h(Section, { title: t('section.advanced') },
+      const advancedSection = h(Section, { title: t('section.advanced'), icon: 'secrets' },
         h(PassphraseRow, { t, status, disabled: busy, open: passOpen, setOpen: setPassOpen }),
         connected && h(Row, { title: t('disconnect'), desc: t('disconnectHint'), stack: confirming === 'disconnect' },
           confirming === 'disconnect'

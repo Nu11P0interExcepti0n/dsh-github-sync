@@ -7,7 +7,7 @@ const backups = [
 ].map(([reason, m], i) => ({ name: `dsh-backup-${i}-${reason}.dshbackup`, size: 2380 + i * 37, at: minutesAgo(m), reason }))
 
 const baseStatus = {
-  version: 2, connected: true, login: 'xiaolu', repo: { owner: 'xiaolu', name: 'dsh-backup', branch: 'main' }, hasPassphrase: true,
+  version: 2, connected: true, login: 'you', repo: { owner: 'you', name: 'dsh-backup', branch: 'main' }, hasPassphrase: true,
   settings: { interval: 60, mode: 'two-way', categories: { settings: true, secrets: true, skills: true, plugins: true }, excludeSecrets: ['MAGPIE_GATEWAY_KEY'], backupKeep: 30 },
   running: null, lastSync: minutesAgo(3), lastResult: null, pendingChoice: null, conflicts: [], nextCheckAt: inMinutes(57),
   backupDir: '~/Documents/deepseek-harness/backups', backupDirCustom: false, backups, lastBackup: backups[0].at, backupError: null, canChooseFolder: true,
@@ -19,7 +19,7 @@ const inventory = {
   skills: ['code-review', 'weekly-report'], linkedSkills: Array.from({ length: 12 }, (_, i) => `linked-${i}`),
   plugins: [{ name: 'dsh-context', title: { en: 'dsh-context' }, enabled: true }, { name: '@deepseek-ai/dsh-cua-bundle', title: { en: 'Computer Use', zh: '电脑操作' }, enabled: true, official: true }],
   localPlugins: [
-    { name: '@local/dsh-screenshot', title: { en: 'Screenshot', zh: '截图' }, enabled: true, via: 'git', url: 'https://github.com/xiaolu/dsh-screenshot.git', unpushed: 0, dirty: false },
+    { name: '@local/dsh-screenshot', title: { en: 'Screenshot', zh: '截图' }, enabled: true, via: 'git', url: 'https://github.com/you/dsh-screenshot.git', unpushed: 0, dirty: false },
   ],
 }
 
@@ -58,5 +58,5 @@ const SCENARIOS = {
     setTimeout(() => toggle?.closest('.dgs-section')?.scrollIntoView({ block: 'start' }), 150)
   } },
   offline: { height: 980, routes: { status: { ...baseStatus, connected: false, repo: null, login: null, lastSync: null, nextCheckAt: inMinutes(57) }, inventory } },
-  newComputer: { height: 760, routes: { status: { ...baseStatus, lastSync: null, pendingChoice: { updatedAt: minutesAgo(90), updatedBy: 'xiaolu-MacBook-Pro' } }, inventory } },
+  newComputer: { height: 760, routes: { status: { ...baseStatus, lastSync: null, pendingChoice: { updatedAt: minutesAgo(90), updatedBy: 'MacBook-Pro' } }, inventory } },
 }
