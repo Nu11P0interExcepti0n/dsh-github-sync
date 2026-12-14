@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-github-sync",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "Sync DeepSeek Harness settings, encrypted API keys, skills and installed plugins through a private GitHub repository, with local backups, export and import",
   "license": "MIT",
@@ -11,13 +11,25 @@
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["index.js", "host/*.js", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md"],
+  "files": [
+    "index.js",
+    "host/*.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-ui-settings-general"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings-general"
+      ]
     }
   }
 }
