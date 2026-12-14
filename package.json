@@ -4,6 +4,10 @@
   "private": true,
   "description": "Sync DeepSeek Harness settings, encrypted API keys, skills and installed plugins through a private GitHub repository, with local backups, export and import",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nu11P0interExcepti0n/dsh-github-sync.git"
+  },
   "type": "module",
   "exports": {
     ".": "./index.js",
@@ -19,7 +23,8 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
-    "docs/images/*.png"
+    "docs/images/*.png",
+    "LICENSE"
   ],
   "dsh": {
     "bundle": {

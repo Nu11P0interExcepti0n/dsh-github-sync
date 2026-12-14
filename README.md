@@ -56,11 +56,19 @@
 
 不同步：会话记录、附件、缓存、登录状态。`MAGPIE_GATEWAY_KEY` 默认不同步，因为 Magpie 会在每台电脑上自己写入。没有设置同步口令时，API Key 只留在本机。配置文件里的用户目录存成 `{{DSH_SYNC_HOME}}`，换了用户名也能用。
 
+## 安装
+
+1. 打开 DeepSeek Harness，进入 **插件**，点 **添加插件**。
+2. 填入本仓库地址 `https://github.com/Nu11P0interExcepti0n/dsh-github-sync`。也可以先 clone 到本地，再填本地目录路径。
+3. 安装完成后刷新页面（Cmd+R）。**设置** 里会多出 **同步与备份**。
+
+> 用本地目录安装时，DeepSeek Harness 会直接链接这个目录，而不是复制一份。所以装好以后不要删除或移动这个目录。
+
 ## 使用
 
 1. 在 GitHub 新建一个私有仓库，比如 `dsh-backup`，再建一个只授权这个仓库、权限为 Contents 读写的 [Fine-grained token](https://github.com/settings/personal-access-tokens/new)。想让插件自动建库，就授权 All repositories 并加 Administration 读写。
 2. 打开 **设置 › 同步与备份**，点“连接 GitHub”，填令牌、仓库和同步口令。
-3. 新电脑：装好 DeepSeek Harness 和本插件，连接同一个仓库、输入同一个口令。插件发现仓库里已有备份时会暂停自动同步，等你选“从 GitHub 恢复”或“合并”。
+3. 新电脑：装好 DeepSeek Harness，按上面的步骤从 GitHub 装好本插件，再连接同一个仓库、输入同一个口令。插件发现仓库里已有备份时会暂停自动同步，等你选“从 GitHub 恢复”或“合并”。
 
 ## 加密
 
@@ -99,4 +107,6 @@ Sync DeepSeek Harness settings across computers through your own private GitHub 
 
 Plugins installed from npm or a Git repository and official optional bundles are installed the same way elsewhere. A plugin installed from a local folder that has a Git remote syncs as a link (remote, branch, commit) and is cloned on the other computer; its code is not uploaded, and unpushed commits or uncommitted changes are reported. Only a local plugin without a remote has its source uploaded.
 
-API keys are encrypted with AES-256-GCM using a key derived from your sync passphrase with scrypt; the passphrase is never uploaded. Agents can call `github_sync` with `status`, `preview`, `sync` or `backup`.
+API keys are encrypted with AES-256-GCM using a key derived from your sync passphrase with scrypt; the passphrase is never uploaded.
+
+**Install:** in DeepSeek Harness, open **Plugins** › **Add plugin**, enter `https://github.com/Nu11P0interExcepti0n/dsh-github-sync` or a local clone's path, then reload the page. **Settings** gains **Sync & backup**. Agents can call `github_sync` with `status`, `preview`, `sync` or `backup`.
