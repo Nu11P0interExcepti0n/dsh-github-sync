@@ -8,7 +8,7 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { gitBlobSha, secretHash } from './crypto.js'
 import { fromPortable, isSafeRelative, joinInside, lstatOptional, readOptional, toPortable } from './paths.js'
-import { LOCAL_PREFIX, listPluginFiles, localEntry, localPlugins, safeName } from './local-plugins.js'
+import { LOCAL_PREFIX, checkLocalEntry, listPluginFiles, localEntry, localPlugins, safeName } from './local-plugins.js'
 import { readPluginState, readProfileManifest } from './plugins.js'
 import { readSecretItems } from './secrets.js'
 
@@ -84,15 +84,32 @@ export function locate(key, env) {
   return undefined
 }
 
-/** Safe name → folder of every local plugin known here or in a plugin document. */
-export function localDirs(localPluginsHere, ...documents) {
+/**
+ * Safe name → folder that pulled plugin source may be written to. Only entries carrying their
+ * source ('files') qualify, each folder checked by checkLocalEntry; this computer's own local
+ * plugins win over a document's path. A linked plugin's files are never written: it is cloned.
+ */
+export async function localDirs(localPluginsHere, home, ...documents) {
   const dirs = new Map()
   for (const document of documents) {
     for (const [name, entry] of Object.entries(document?.local ?? {})) {
-      if (typeof entry?.path === 'string') dirs.set(safeName(name), fromPortable(entry.path))
+      if (entry?.source !== 'files') continue
+      const checked = checkLocalEntry(name, entry, home)
+      if (checked.dir === undefined) continue
+      // A folder that exists must already be this plugin; a backup never writes into another folder.
+      if (await lstatOptional(checked.dir) !== undefined) {
+        let own
+        try { own = JSON.parse((await readOptional(join(checked.dir, 'package.json')))?.toString('utf8') ?? 'null')?.name } catch { own = undefined }
+        if (own !== name) continue
+      }
+      dirs.set(safeName(name), checked.dir)
     }
   }
-  for (const plugin of localPluginsHere ?? []) dirs.set(safeName(plugin.name), plugin.dir)
+  for (const plugin of localPluginsHere ?? []) {
+    if (plugin.self) dirs.delete(safeName(plugin.name))
+    else if (plugin.git === null) dirs.set(safeName(plugin.name), plugin.dir)
+    else dirs.delete(safeName(plugin.name))
+  }
   return dirs
 }
 
@@ -115,17 +132,17 @@ async function addFile(items, key, path, executable) {
   items.set(key, { key, hash: gitBlobSha(bytes), bytes, executable, path })
 }
 
-async function walkSkill(items, root, rel, maxFileBytes) {
+async function walkSkill(items, root, rel, maxFileBytes, skipped) {
   for (const entry of await readdir(join(root, rel), { withFileTypes: true })) {
     if (entry.name === '.DS_Store' || entry.name === '.git' || entry.name === 'node_modules') continue
     const child = `${rel}/${entry.name}`
-    if (entry.isDirectory()) await walkSkill(items, root, child, maxFileBytes)
+    if (entry.isDirectory()) await walkSkill(items, root, child, maxFileBytes, skipped)
     else if (entry.isFile()) {
       const info = await lstatOptional(join(root, child))
       if (info !== undefined && info.size <= maxFileBytes) {
         await addFile(items, `home/skills/${child}`, join(root, child), (info.mode & 0o111) !== 0)
-      }
-    }
+      } else if (info !== undefined) skipped.add(`home/skills/${child}`)
+    } else if (entry.isSymbolicLink()) skipped.add(`home/skills/${child}`)
   }
 }
 
@@ -133,9 +150,13 @@ async function walkSkill(items, root, rel, maxFileBytes) {
  * Every item on this machine in the selected categories. Skills that are symbolic
  * links belong to other tools and are skipped. Secrets are hashed with `keys` when
  * given; without keys they carry their plain value only (for archives).
+ *
+ * Sets `env.skippedKeys`: files that exist here but are not collected (too large, a link).
+ * The plan leaves them alone, so they are neither uploaded nor deleted on other computers.
  */
 export async function collectLocal(env, keys) {
   const items = new Map()
+  env.skippedKeys = new Set()
   const on = category => env.categories[category] !== false
   if (on('settings')) {
     for (const key of Object.keys(FIXED)) {
@@ -147,11 +168,15 @@ export async function collectLocal(env, keys) {
     const skills = join(env.home, 'skills')
     let entries = []
     try { entries = await readdir(skills, { withFileTypes: true }) } catch { /* no skills folder */ }
-    for (const entry of entries) if (entry.isDirectory()) await walkSkill(items, skills, entry.name, env.maxFileBytes)
+    for (const entry of entries) if (entry.isDirectory()) await walkSkill(items, skills, entry.name, env.maxFileBytes, env.skippedKeys)
   }
-  if (on('plugins')) {
+  // Without the list of DSH's optional bundles, turned-on official plugins would look missing and
+  // be turned off elsewhere; the plugin category waits for a sync that can read the list.
+  if (on('plugins') && env.optionalBundles !== null) {
     const manifest = await readProfileManifest(env.profileDir)
+    // This plugin itself is never synced: another computer installs it before it can sync.
     const local = (await localPlugins(manifest, env.profileDir, env.selfName, env.selfDir))
+      .filter(plugin => !plugin.self && plugin.name !== env.selfName)
       .map(plugin => ({ ...plugin, entry: localEntry(plugin) }))
     env.localPlugins = local
     const state = await readPluginState(env.profileDir, env.selfName, env.optionalBundles, local)
@@ -160,10 +185,15 @@ export async function collectLocal(env, keys) {
     // Only plugins without a remote carry their source; the others are links in plugins.json.
     for (const plugin of local) {
       if (plugin.entry.source !== 'files') continue
-      for (const file of await listPluginFiles(plugin.dir, env.maxFileBytes)) {
+      const { files, skipped } = await listPluginFiles(plugin.dir, env.maxFileBytes)
+      for (const file of files) {
         await addFile(items, `${LOCAL_PREFIX}${safeName(plugin.name)}/${file.rel}`, join(plugin.dir, file.rel), file.executable)
       }
+      // Files left out (too large, now a link) are neither uploaded nor deleted elsewhere.
+      for (const rel of skipped) env.skippedKeys.add(`${LOCAL_PREFIX}${safeName(plugin.name)}/${rel}`)
     }
+  } else if (on('plugins')) {
+    env.pluginsUnavailable = true
   }
   if (on('secrets')) {
     for (const [id, value] of await readSecretItems(env.home, env.excludeSecrets)) {

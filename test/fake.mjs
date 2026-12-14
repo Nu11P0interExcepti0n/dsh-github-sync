@@ -19,7 +19,9 @@ export function fakeGitHub() {
     if (p.endsWith('/git/commits')) { const c = sha('c' + n++); commits.set(c, b.tree); return res(201, { sha: c }) }
     if (p.endsWith('/git/refs/heads/main')) { head = b.sha; return res(200, {}) }
     return res(404, { message: p }) }
-  return { files: () => [...trees.get(commits.get(head)).keys()].sort(), read: path => blobs.get(trees.get(commits.get(head)).get(path).sha).toString('utf8') }
+  // write: a commit made outside the plugin (another tool, or someone tampering with the repository).
+  const write = (path, text) => { const buf = Buffer.from(text), s = bsha(buf); blobs.set(s, buf); const mp = new Map(trees.get(commits.get(head))); mp.set(path, { sha: s, mode: '100644' }); const t = sha('t' + n++); trees.set(t, mp); const c = sha('c' + n++); commits.set(c, t); head = c }
+  return { files: () => [...trees.get(commits.get(head)).keys()].sort(), read: path => blobs.get(trees.get(commits.get(head)).get(path).sha).toString('utf8'), write }
 }
 export class FakeCredentials {
   constructor(home) { this.home = home; this.records = new Map() }
@@ -61,7 +63,8 @@ export async function machine(T, name, { deps = {}, bundles = ['base'], patch = 
   const store = new Store(join(home, 'storages', 'github-sync'), credentials)
   // Each test machine keeps its own backups; the real default folder is never touched.
   await store.updateSettings({ backupDir: join(T, name, 'backups') })
+  // The test folder stands in for the user's home folder: pulled local plugins must live under it.
   const engine = new SyncEngine({ store, credentials, pluginManager: fakePluginManager(profileDir, log, { fail }), home, profileDir, selfName: '@local/dsh-github-sync', selfDir,
-    config: { maxFileBytes: 1e6, requestTimeoutMs: 5000, apiBase: 'https://api.github.com' } })
+    userHome: T, allowLocalRemotes: true, config: { maxFileBytes: 1e6, requestTimeoutMs: 5000, apiBase: 'https://api.github.com' } })
   return { home, profileDir, engine, store, log, credentials, read: p => readFile(join(home, p), 'utf8') }
 }

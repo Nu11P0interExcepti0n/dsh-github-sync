@@ -161,4 +161,61 @@ const CSS = `
 @keyframes dgs-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.dgs-spin{animation:none}}
 @media (max-width:767px){.dgs-row:not([data-stack]){flex-wrap:wrap}.dgs-text{padding-right:0;flex-basis:100%}.dgs-seg{display:flex;width:100%;flex-wrap:nowrap}.dgs-seg button{flex:1 1 0;min-width:0;padding:0 4px}}
+
+/* Layout: sections are rounded cards on the panel, like the Plugins page's groups; rows inside
+   are separated by a hairline inset from the card edge, and the heading sits above the card. */
+.dgs{gap:0;padding-bottom:8px}
+.dgs-section{margin-top:24px}
+.dgs-section-head{align-items:center;padding:0 4px 8px;border-bottom:none}
+.dgs-section-title{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;line-height:20px;color:var(--dsw-alias-label-secondary)}
+.dgs-section-title svg{color:var(--dsw-alias-label-tertiary)}
+.dgs-section-body{padding:0 16px;border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-bg-module-platform)}
+.dgs-section-body > .dgs-row{padding:14px 0}
+.dgs-section-body > .dgs-row:first-child{padding-top:16px}
+.dgs-section-body > .dgs-row:last-child{padding-bottom:16px}
+.dgs-row{border-bottom-color:var(--dsw-alias-border-l2)}
+.dgs-footnote{padding:2px 4px 0}
+.dgs-section > .dgs-footnote{padding:10px 4px 0}
+.dgs-text{gap:2px}
+.dgs-desc{line-height:18px}
+.dgs-seg{background:var(--dsw-alias-bg-layer-2)}
+.dgs-seg button[aria-pressed=true]{background:var(--dsw-alias-bg-module-platform);box-shadow:0 0 0 .5px var(--dsw-alias-border-l3,var(--dsw-alias-border-l2))}
+
+/* Category rows: an icon tile, title, what this computer holds, and the switch. */
+.dgs-cat{align-items:flex-start}
+.dgs-cat > .dgs-actions{padding-top:8px}
+.dgs-tile{display:inline-flex;flex:none;align-items:center;justify-content:center;width:36px;height:36px;margin-right:4px;border-radius:var(--dsw-radius-lg,10px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2)}
+.dgs-cat[data-off] .dgs-tile{color:var(--dsw-alias-label-tertiary)}
+.dgs-cat[data-off] .dgs-detail{color:var(--dsw-alias-label-tertiary)}
+.dgs-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.dgs-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:1px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2);font-size:12px;line-height:20px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dgs-chip[data-muted]{background:transparent;box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary);text-decoration:line-through;text-decoration-color:var(--dsw-alias-label-tertiary)}
+.dgs-chip[data-kind=link]::before{content:'';width:10px;height:10px;flex:none;background:currentColor;-webkit-mask:var(--dgs-link-icon) center/contain no-repeat;mask:var(--dgs-link-icon) center/contain no-repeat}
+.dgs-chip[data-warn]{color:var(--dsw-alias-state-warn-primary)}
+.dgs-more{font-size:12px;line-height:20px;color:var(--dsw-alias-label-tertiary);padding:1px 4px}
+
+/* Status card: a large state icon, the headline, the repository and next run, and the actions. */
+.dgs-card{gap:12px;margin:4px 0 0;padding:18px;border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-bg-module-platform)}
+.dgs-card-main{gap:14px}
+.dgs-hero{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2)}
+.dgs-hero .dgs-dot{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;box-shadow:0 0 0 2.5px var(--dsw-alias-bg-module-platform)}
+.dgs-hero[data-tone=busy] svg{animation:dgs-spin 1.6s linear infinite}
+.dgs-card-title{font-size:15px;line-height:22px}
+.dgs-card .dgs-desc{font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}
+.dgs-card-repo .dgs-a{color:var(--dsw-alias-label-secondary);text-decoration:none}
+@media (hover:hover){.dgs-card-repo .dgs-a:hover{color:var(--dsw-alias-label-primary);text-decoration:underline}}
+.dgs-card-notices{padding-top:2px}
+.dgs-card-notices .dgs-alert{border-radius:var(--dsw-radius-lg,10px)}
+@media (prefers-reduced-motion:reduce){.dgs-hero[data-tone=busy] svg{animation:none}}
+
+/* Local backups: versions as an inset list inside the card. */
+.dgs-versions-wrap{margin:-4px 0 12px;padding:4px 12px;border:none;border-radius:var(--dsw-radius-lg,10px);background:var(--dsw-alias-bg-layer-2)}
+.dgs-section-body > .dgs-row:has(+ .dgs-versions-wrap){border-bottom:none;padding-bottom:12px}
+.dgs-version{padding:8px 0}
+.dgs-version .dgs-title{font-size:13px;line-height:20px;font-variant-numeric:tabular-nums}
+.dgs-reason{display:inline-flex;align-items:center;gap:6px}
+.dgs-reason::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-border-l3,var(--dsw-alias-label-tertiary))}
+.dgs-reason[data-reason=manual]::before{background:var(--dsw-alias-brand-primary)}
+.dgs-reason[data-reason^=before]::before{background:var(--dsw-alias-state-warn-primary)}
+.dgs-path{font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px}
 `

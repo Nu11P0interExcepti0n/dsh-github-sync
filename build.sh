@@ -15,7 +15,7 @@ out=client.js.tmp
   printf '%s\n' "    const PLUGIN_ID = '@local/dsh-github-sync'"
   printf '%s\n' "    const NS = 'github-sync'"
   printf '%s\n' "    const SECTION_ID = 'github-sync'"
-  for part in i18n styles api controls diffview dialogs rows section main; do
+  for part in i18n styles icons api controls diffview dialogs rows section main; do
     printf '\n'
     sed 's/^/    /' "client/$part.js"
   done

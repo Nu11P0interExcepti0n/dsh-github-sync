@@ -116,7 +116,7 @@ function SyncSection({ t }) {
   const autoDesc = s.interval === 0 ? t('autoOffHint')
     : connected && pending !== null ? t('autoPaused')
       : connected ? t('autoHint', { every: t(`every.${s.interval}`) }) : t('autoHintLocal', { every: t(`every.${s.interval}`) })
-  const scheduleSection = h(Section, { title: t('section.schedule') },
+  const scheduleSection = h(Section, { title: t('section.schedule'), icon: 'clock' },
     h(Row, { title: t('auto'), desc: autoDesc }, h(Segmented, {
       label: t('auto'), value: s.interval, disabled: busy,
       options: [0, 15, 60, 1440].map(n => ({ value: n, label: t(`interval.${n}`) })),
@@ -128,7 +128,7 @@ function SyncSection({ t }) {
       onChange: backupKeep => save({ backupKeep }),
     })))
   // While a found backup waits for Restore or Merge, the card holds those choices; the rows would repeat them.
-  const githubSection = connected && h(Section, { title: t('section.github') },
+  const githubSection = connected && h(Section, { title: t('section.github'), icon: 'sync' },
     pending === null && h(Row, { title: t('preview'), desc: t('previewHint') },
       h(LinkButton, { onClick: () => setDialog({ kind: 'preview' }), disabled: running !== null }, t('previewAction'))),
     h(Row, { title: t('mode'), desc: t(s.mode === 'two-way' ? 'modeTwoWayHint' : 'modeUploadHint') }, h(Segmented, {
@@ -141,22 +141,21 @@ function SyncSection({ t }) {
         ? h(InlineConfirm, { t, text: t('restoreConfirm'), confirmLabel: t('restoreAction2'), onConfirm: operate('restore'), onCancel: () => setConfirming(null) })
         : h(LinkButton, { onClick: () => setConfirming('restore'), disabled: running !== null }, t('restoreAction'))))
 
-  const whatSection = h(Section, { title: t('whatToSync'), aside: h('span', { className: 'dgs-section-note' }, t(status.hasPassphrase ? 'whatToSyncNote' : 'whatToSyncNoteNoPass')) },
+  const whatSection = h(Section, { title: t('whatToSync'), icon: 'layers', footer: t('notSynced'), aside: h('span', { className: 'dgs-section-note' }, t(status.hasPassphrase ? 'whatToSyncNote' : 'whatToSyncNoteNoPass')) },
     CATEGORY_IDS.map(id => h(CategoryRow, {
       key: id, t, id, inv, status, on: s.categories[id] === true, disabled: busy,
       onChange: on => save({ categories: { [id]: on } }), onSetPass: openPassphrase,
-    })),
-    h('p', { className: 'dgs-footnote' }, t('notSynced')))
+    })))
 
   const backupDesc = status.backupError
     ? t('backupFailed', { time: relativeTime(t, status.backupError.at), message: errorText(t, status.backupError.error) })
     : backupNote ?? (backups.length === 0 ? t('versionsNone') : t('versionsSummary', { n: backups.length, time: relativeTime(t, backups[0].at) }))
-  const localSection = h(Section, { title: t('section.local'), aside: h('span', { className: 'dgs-section-note' }, t('localNote')) },
+  const localSection = h(Section, { title: t('section.local'), icon: 'archive', aside: h('span', { className: 'dgs-section-note' }, t('localNote')) },
     h(VersionsRow, {
       t, backups, desc: backupDesc, descState: status.backupError ? 'error' : undefined, running, onBackup: backupNow,
       onRestore: name => setDialog({ kind: 'apply', source: { kind: 'local', name } }),
     }),
-    h(Row, { title: t('backupFolder'), desc: status.backupDir }, [
+    h(Row, { title: t('backupFolder'), desc: h('span', { className: 'dgs-path' }, status.backupDir) }, [
       status.canChooseFolder && h(LinkButton, { key: 'change', onClick: guard(async () => statusStore.set(await api('choose-folder'))) }, t('change')),
       status.backupDirCustom && h(LinkButton, { key: 'reset', onClick: () => save({ backupDir: null }) }, t('resetFolder')),
       h(LinkButton, { key: 'show', onClick: guard(() => api('reveal')) }, t('show')),

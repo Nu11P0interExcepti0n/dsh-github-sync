@@ -29,13 +29,14 @@ window.__ModuleLoader__.load({
         section: { schedule: '自动与保留', github: 'GitHub 同步', local: '本机备份', advanced: '高级' },
         auto: '自动',
         interval: { 0: '关闭', 15: '15 分钟', 60: '每小时', 1440: '每天' },
-        autoHint: '{every}备份到本机并同步 GitHub，内容没变就跳过；本机改动约 1 分钟内也会自动上传。',
-        autoHintLocal: '{every}备份到本机，内容没变就跳过。连上 GitHub 后同一时间也会同步。',
+        autoHint: '{every}备份并同步，内容没变就跳过。本机改动约 1 分钟内上传。',
+        autoHintLocal: '{every}备份到本机，内容没变就跳过；连上 GitHub 后也同时同步。',
         autoOffHint: '只在点“立即同步”或“立即备份”时进行。',
         versionsMore: '再显示 {n} 份（共剩 {left} 份）',
         ago: { now: '刚刚', minutes: '{n} 分钟前', hours: '{n} 小时前' },
         in: { soon: '即将', minutes: '{n} 分钟后', hours: '{n} 小时后' },
         andMore: ' 等 {n} 项',
+        chipsMore: '+{n}',
         previewHint: '逐项查看本机和 GitHub 的差异，确认后再同步。',
         previewFirst: '先看差异',
         viewDiff: '查看差异',
@@ -54,6 +55,8 @@ window.__ModuleLoader__.load({
           plugins: '{n} 个：{names}',
           localGit: '{name}：链接到 {repo}',
           localFiles: '{name}：没有 Git 远程，同步源码',
+          sourceShort: '源码',
+          keyLeftTitle: '各电脑自带，不同步',
         },
         localNote: '不需要 GitHub',
         backupKeepHint: '只针对本机备份；GitHub 上始终只保留最新一份。',
@@ -193,6 +196,7 @@ window.__ModuleLoader__.load({
           'untracked-branch': '{name} 的当前分支没有对应的远程分支，别的电脑可能拿不到最新提交',
           dirty: '{name} 有未提交的改动，别的电脑拿不到',
           dirtyShort: '有未提交的改动',
+          'literal-secret': '{name} 里好像直接写了令牌或 API Key，它会原样上传到 GitHub；改用环境变量能让它随 API Key 加密同步',
         },
         conflictBody: '自动同步跳过了：{items}。先看差异再决定，选择会对这些项一起生效。',
         keepLocal: '全部保留本机',
@@ -214,6 +218,7 @@ window.__ModuleLoader__.load({
           'plugin-clone-failed': '克隆插件 {name} 失败',
           'plugin-commit-missing': '插件 {name} 记录的提交 {detail} 不在远程仓库里（可能还没推送）',
           'plugin-git-differs': '插件 {name} 的文件夹已存在但不在记录的提交上，没有改动它',
+          'plugin-entry-refused': '插件 {name} 的记录不安全，没有安装',
           'no-plugin-manager': '当前配置没有插件管理功能，插件未安装',
           'apply-failed': '{item} 写入失败',
           'secret-missing': '{item} 在加密文件里缺失',
@@ -269,13 +274,14 @@ window.__ModuleLoader__.load({
         section: { schedule: 'Schedule and retention', github: 'GitHub sync', local: 'Local backups', advanced: 'Advanced' },
         auto: 'Automatic',
         interval: { 0: 'Off', 15: '15 min', 60: 'Hourly', 1440: 'Daily' },
-        autoHint: '{every}: back up here and sync with GitHub, skipped when nothing changed; changes here also upload within about a minute.',
-        autoHintLocal: '{every}: back up here, skipped when nothing changed. Once GitHub is connected, it syncs at the same time.',
+        autoHint: '{every}: back up and sync, skipped when nothing changed. Changes here upload within a minute.',
+        autoHintLocal: '{every}: back up here, skipped when nothing changed; syncs too once GitHub is connected.',
         autoOffHint: 'Runs only when you choose Sync now or Back up now.',
         versionsMore: 'Show {n} more ({left} left)',
         ago: { now: 'just now', minutes: '{n} min ago', hours: '{n} h ago' },
         in: { soon: 'soon', minutes: 'in {n} min', hours: 'in {n} h' },
         andMore: ' and {n} in all',
+        chipsMore: '+{n}',
         previewHint: 'See each difference between this computer and GitHub before syncing.',
         previewFirst: 'See differences first',
         viewDiff: 'View differences',
@@ -294,6 +300,8 @@ window.__ModuleLoader__.load({
           plugins: '{n}: {names}',
           localGit: '{name}: linked to {repo}',
           localFiles: '{name}: no Git remote, source is synced',
+          sourceShort: 'source',
+          keyLeftTitle: 'Each computer has its own; not synced',
         },
         localNote: 'No GitHub needed',
         backupKeepHint: 'Local backups only; GitHub always keeps just the latest.',
@@ -433,6 +441,7 @@ window.__ModuleLoader__.load({
           'untracked-branch': '{name}\'s branch has no remote branch; other computers may not get the latest commit',
           dirty: '{name} has uncommitted changes; other computers cannot get them',
           dirtyShort: 'uncommitted changes',
+          'literal-secret': '{name} seems to hold a token or API key written out in full; it is uploaded as it is. An environment variable keeps it encrypted with the API keys',
         },
         conflictBody: 'Automatic sync skipped: {items}. Look at the differences, then choose; the choice applies to all of them.',
         keepLocal: 'Keep all from this computer',
@@ -454,6 +463,7 @@ window.__ModuleLoader__.load({
           'plugin-clone-failed': 'Could not clone plugin {name}',
           'plugin-commit-missing': 'The commit {detail} recorded for plugin {name} is not on its remote (not pushed yet?)',
           'plugin-git-differs': 'The folder of plugin {name} exists at another commit; it was left as it is',
+          'plugin-entry-refused': 'The record of plugin {name} is not safe and was not installed',
           'no-plugin-manager': 'This profile has no Plugin Manager, so plugins were not installed',
           'apply-failed': 'Could not write {item}',
           'secret-missing': '{item} is missing from the encrypted file',
@@ -658,7 +668,104 @@ window.__ModuleLoader__.load({
     @keyframes dgs-spin{to{transform:rotate(360deg)}}
     @media (prefers-reduced-motion:reduce){.dgs-spin{animation:none}}
     @media (max-width:767px){.dgs-row:not([data-stack]){flex-wrap:wrap}.dgs-text{padding-right:0;flex-basis:100%}.dgs-seg{display:flex;width:100%;flex-wrap:nowrap}.dgs-seg button{flex:1 1 0;min-width:0;padding:0 4px}}
+    
+    /* Layout: sections are rounded cards on the panel, like the Plugins page's groups; rows inside
+       are separated by a hairline inset from the card edge, and the heading sits above the card. */
+    .dgs{gap:0;padding-bottom:8px}
+    .dgs-section{margin-top:24px}
+    .dgs-section-head{align-items:center;padding:0 4px 8px;border-bottom:none}
+    .dgs-section-title{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;line-height:20px;color:var(--dsw-alias-label-secondary)}
+    .dgs-section-title svg{color:var(--dsw-alias-label-tertiary)}
+    .dgs-section-body{padding:0 16px;border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-bg-module-platform)}
+    .dgs-section-body > .dgs-row{padding:14px 0}
+    .dgs-section-body > .dgs-row:first-child{padding-top:16px}
+    .dgs-section-body > .dgs-row:last-child{padding-bottom:16px}
+    .dgs-row{border-bottom-color:var(--dsw-alias-border-l2)}
+    .dgs-footnote{padding:2px 4px 0}
+    .dgs-section > .dgs-footnote{padding:10px 4px 0}
+    .dgs-text{gap:2px}
+    .dgs-desc{line-height:18px}
+    .dgs-seg{background:var(--dsw-alias-bg-layer-2)}
+    .dgs-seg button[aria-pressed=true]{background:var(--dsw-alias-bg-module-platform);box-shadow:0 0 0 .5px var(--dsw-alias-border-l3,var(--dsw-alias-border-l2))}
+    
+    /* Category rows: an icon tile, title, what this computer holds, and the switch. */
+    .dgs-cat{align-items:flex-start}
+    .dgs-cat > .dgs-actions{padding-top:8px}
+    .dgs-tile{display:inline-flex;flex:none;align-items:center;justify-content:center;width:36px;height:36px;margin-right:4px;border-radius:var(--dsw-radius-lg,10px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2)}
+    .dgs-cat[data-off] .dgs-tile{color:var(--dsw-alias-label-tertiary)}
+    .dgs-cat[data-off] .dgs-detail{color:var(--dsw-alias-label-tertiary)}
+    .dgs-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+    .dgs-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:1px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2);font-size:12px;line-height:20px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .dgs-chip[data-muted]{background:transparent;box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary);text-decoration:line-through;text-decoration-color:var(--dsw-alias-label-tertiary)}
+    .dgs-chip[data-kind=link]::before{content:'';width:10px;height:10px;flex:none;background:currentColor;-webkit-mask:var(--dgs-link-icon) center/contain no-repeat;mask:var(--dgs-link-icon) center/contain no-repeat}
+    .dgs-chip[data-warn]{color:var(--dsw-alias-state-warn-primary)}
+    .dgs-more{font-size:12px;line-height:20px;color:var(--dsw-alias-label-tertiary);padding:1px 4px}
+    
+    /* Status card: a large state icon, the headline, the repository and next run, and the actions. */
+    .dgs-card{gap:12px;margin:4px 0 0;padding:18px;border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-bg-module-platform)}
+    .dgs-card-main{gap:14px}
+    .dgs-hero{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2)}
+    .dgs-hero .dgs-dot{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;box-shadow:0 0 0 2.5px var(--dsw-alias-bg-module-platform)}
+    .dgs-hero[data-tone=busy] svg{animation:dgs-spin 1.6s linear infinite}
+    .dgs-card-title{font-size:15px;line-height:22px}
+    .dgs-card .dgs-desc{font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}
+    .dgs-card-repo .dgs-a{color:var(--dsw-alias-label-secondary);text-decoration:none}
+    @media (hover:hover){.dgs-card-repo .dgs-a:hover{color:var(--dsw-alias-label-primary);text-decoration:underline}}
+    .dgs-card-notices{padding-top:2px}
+    .dgs-card-notices .dgs-alert{border-radius:var(--dsw-radius-lg,10px)}
+    @media (prefers-reduced-motion:reduce){.dgs-hero[data-tone=busy] svg{animation:none}}
+    
+    /* Local backups: versions as an inset list inside the card. */
+    .dgs-versions-wrap{margin:-4px 0 12px;padding:4px 12px;border:none;border-radius:var(--dsw-radius-lg,10px);background:var(--dsw-alias-bg-layer-2)}
+    .dgs-section-body > .dgs-row:has(+ .dgs-versions-wrap){border-bottom:none;padding-bottom:12px}
+    .dgs-version{padding:8px 0}
+    .dgs-version .dgs-title{font-size:13px;line-height:20px;font-variant-numeric:tabular-nums}
+    .dgs-reason{display:inline-flex;align-items:center;gap:6px}
+    .dgs-reason::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-border-l3,var(--dsw-alias-label-tertiary))}
+    .dgs-reason[data-reason=manual]::before{background:var(--dsw-alias-brand-primary)}
+    .dgs-reason[data-reason^=before]::before{background:var(--dsw-alias-state-warn-primary)}
+    .dgs-path{font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px}
     `
+
+    // Fragment of client.js: line icons in the host's outline style (16 × 16, 1.3 stroke, round caps).
+    
+    const ICON_PATHS = {
+      // Sliders: settings and models.
+      settings: ['M3 4.5h6.5M12.5 4.5H13M3 11.5h1.5M7.5 11.5H13', 'M11 3v3M6 10v3'],
+      // A key: API keys.
+      secrets: ['M10 2.8a3.2 3.2 0 1 1-2.6 5.1L3.2 12.1v1.7h1.7l.6-.6v-1.1h1.1l.7-.7v-1.1h1.1l.6-.6', 'M10.9 5.1h.01'],
+      // A spark: skills.
+      skills: ['M8 2.5v2.2M8 11.3v2.2M2.5 8h2.2M11.3 8h2.2M4.1 4.1l1.5 1.5M10.4 10.4l1.5 1.5M4.1 11.9l1.5-1.5M10.4 5.6l1.5-1.5'],
+      // A puzzle piece: plugins.
+      plugins: ['M6 3h1.2a1.3 1.3 0 1 1 2.6 0H11a1 1 0 0 1 1 1v1.6a1.3 1.3 0 1 1 0 2.6V10a1 1 0 0 1-1 1H9.6a1.3 1.3 0 1 0-2.6 0H5a1 1 0 0 1-1-1V8.2a1.3 1.3 0 1 0 0-2.6V4a1 1 0 0 1 1-1Z'],
+      // Two arrows in a circle: sync.
+      sync: ['M13.5 8a5.5 5.5 0 0 1-9.9 3.3M2.5 8a5.5 5.5 0 0 1 9.9-3.3', 'M12.6 2.2v2.6H10M3.4 13.8v-2.6H6'],
+      // A cloud with a slash: not connected.
+      offline: ['M4.6 12.5H4a2.5 2.5 0 0 1-.4-5 4 4 0 0 1 7.1-1.6M12.3 7.6A2.5 2.5 0 0 1 12 12.5H7.4', 'M2.5 2.5l11 11'],
+      // An exclamation in a triangle: needs attention.
+      warn: ['M7.1 2.9 1.9 12a1 1 0 0 0 .9 1.5h10.4a1 1 0 0 0 .9-1.5L8.9 2.9a1 1 0 0 0-1.8 0Z', 'M8 6.3v3M8 11.3h.01'],
+      // A circle with a cross: failed.
+      error: ['M8 13.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11Z', 'M6.2 6.2l3.6 3.6M9.8 6.2 6.2 9.8'],
+      // Stacked layers: what to sync.
+      layers: ['M8 2.5 2.5 5.3 8 8.1l5.5-2.8L8 2.5Z', 'M2.5 8 8 10.8 13.5 8M2.5 10.7 8 13.5l5.5-2.8'],
+      // A clock: schedule.
+      clock: ['M8 13.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11Z', 'M8 5v3l2 1.3'],
+      // A box with an arrow in: local backups.
+      archive: ['M2.5 4.5h11v2h-11zM3.5 6.5v6a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-6', 'M8 8.5v3M6.6 10.1 8 11.5l1.4-1.4'],
+      // A chain link, for chips of linked plugins.
+      link: ['M6.9 9.1a2.4 2.4 0 0 0 3.4 0l2-2a2.4 2.4 0 0 0-3.4-3.4l-.6.6', 'M9.1 6.9a2.4 2.4 0 0 0-3.4 0l-2 2a2.4 2.4 0 0 0 3.4 3.4l.6-.6'],
+    }
+    
+    function Icon({ name, size = 16, title }) {
+      const paths = ICON_PATHS[name] ?? []
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.3,
+        strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': title ? undefined : true, role: title ? 'img' : undefined,
+      }, title && h('title', null, title), paths.map((d, i) => h('path', { key: i, d })))
+    }
+    
+    /** The link icon as a CSS mask, for chips drawn by CSS alone. */
+    const LINK_ICON_CSS = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'>${ICON_PATHS.link.map(d => `<path d='${d}'/>`).join('')}</svg>`)}")`
 
     // Fragment of client.js: Host requests and a shared, polled status store.
     const ROUTE = 'api/github-sync'
@@ -910,10 +1017,12 @@ window.__ModuleLoader__.load({
     }
     
     /** A titled group of rows, like the host's settings sections. */
-    function Section({ title, aside, children }) {
+    function Section({ title, icon, aside, footer, children }) {
       return h('section', { className: 'dgs-section' },
-        h('div', { className: 'dgs-section-head' }, h('h3', { className: 'dgs-section-title' }, title), aside),
-        h('div', { className: 'dgs-section-body' }, children))
+        h('div', { className: 'dgs-section-head' },
+          h('h3', { className: 'dgs-section-title' }, icon && h(Icon, { name: icon, size: 14 }), title), aside),
+        h('div', { className: 'dgs-section-body' }, children),
+        footer && h('p', { className: 'dgs-footnote' }, footer))
     }
     
     function Segmented({ label, value, options, onChange, disabled }) {
@@ -1372,6 +1481,9 @@ window.__ModuleLoader__.load({
       return t(`note.${note.code}`, { name: note.name, n: note.n ?? 0 })
     }
     
+    /** The state icon of the status card: what the card is about, with a dot for how it went. */
+    const CARD_ICON = { idle: 'offline', busy: 'sync', warn: 'warn', error: 'error', ok: 'sync' }
+    
     /** The state line and the one thing that needs attention, at the top of the page. */
     function StatusCard({ t, status, busy, running, onSync, onEdit, onConnect, editing, notices }) {
       const last = status.lastResult
@@ -1404,23 +1516,25 @@ window.__ModuleLoader__.load({
       // Repository link, then the detail, joined by one separator only when both are present.
       const detailLine = []
       if (status.connected) detailLine.push(h('span', { key: 'repo', className: 'dgs-card-repo' }, h(RepoLink, { repo: status.repo })))
-      const errorDetail = tone === 'error' && detail ? h('span', { key: 'err', className: 'dgs-card-error' }, detail) : detail
       if (detail) {
         if (detailLine.length > 0) detailLine.push(' · ')
-        detailLine.push(errorDetail)
+        detailLine.push(tone === 'error' ? h('span', { key: 'err', className: 'dgs-card-error' }, detail) : detail)
       }
       return h('div', { className: 'dgs-card', 'data-tone': tone },
         h('div', { className: 'dgs-card-main' },
-          h('span', { className: 'dgs-dot', 'data-tone': tone, 'aria-hidden': true }),
+          h('span', { className: 'dgs-hero', 'data-tone': tone, 'aria-hidden': true },
+            h(Icon, { name: CARD_ICON[tone], size: 20 }),
+            tone !== 'idle' && h('span', { className: 'dgs-dot', 'data-tone': tone })),
           h('div', { className: 'dgs-text' },
             h('div', { className: 'dgs-card-title' }, headline),
             h('div', { className: 'dgs-desc' }, detailLine)),
           h('div', { className: 'dgs-actions' }, status.connected
             ? [
-                // Same label and width while running; the spinner says it is busy.
-                h('button', { key: 'sync', type: 'button', className: 'dgs-btn', onClick: onSync, disabled: running !== null || status.pendingChoice !== null, 'aria-busy': busy || undefined },
-                  busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('syncNow')),
                 h(LinkButton, { key: 'edit', onClick: onEdit, disabled: busy, expanded: editing }, t('edit')),
+                // Same label and width while running; the spinner says it is busy. While a found backup
+                // waits for Restore or Merge, those buttons below are the actions, so Sync now is not shown.
+                status.pendingChoice === null && h('button', { key: 'sync', type: 'button', className: 'dgs-btn', onClick: onSync, disabled: running !== null, 'aria-busy': busy || undefined },
+                  busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('syncNow')),
               ]
             : !editing && h('button', { type: 'button', className: 'dgs-btn', onClick: onConnect }, t('connect')))),
         notices.length > 0 && h('div', { className: 'dgs-card-notices' }, notices))
@@ -1433,43 +1547,72 @@ window.__ModuleLoader__.load({
       return title?.[lang] ?? Object.entries(title ?? {}).find(([key]) => key.startsWith(lang))?.[1] ?? title?.en ?? ''
     }
     
-    /** How one local-folder plugin syncs: a link to its remote, or its source in the backup. */
-    function localPluginLine(t, plugin) {
-      const name = localTitle(t, plugin.title)
-      if (plugin.via === 'files') return t('inv.localFiles', { name })
-      const repo = (plugin.url ?? '').replace(/^https?:\/\/(www\.)?github\.com\//u, '').replace(/^git@github\.com:/u, '').replace(/\.git$/u, '')
-      const warn = plugin.unpushed > 0 ? t('note.unpushed', { name: '', n: plugin.unpushed }).trim() : plugin.dirty ? t('note.dirtyShort') : ''
-      return `${t('inv.localGit', { name, repo })}${warn ? `（${warn}）` : ''}`
+    const repoName = url => (url ?? '').replace(/^https?:\/\/(www\.)?github\.com\//u, '').replace(/^git@github\.com:/u, '').replace(/\.git$/u, '')
+    
+    /** Names as small chips; the rest folds into "+N". A muted chip is on this computer but not synced. */
+    function Chips({ t, items, max = 6 }) {
+      const shown = items.slice(0, max)
+      return h('div', { className: 'dgs-chips' },
+        shown.map((item, i) => h('span', {
+          key: i, className: 'dgs-chip', title: item.title ?? item.label,
+          'data-muted': item.muted ? '' : undefined, 'data-kind': item.kind, 'data-warn': item.warn ? '' : undefined,
+        }, item.label)),
+        items.length > max && h('span', { className: 'dgs-more' }, t('chipsMore', { n: items.length - max })))
     }
     
-    /** One "what to sync" row with what it covers on this computer. */
+    /** What one category holds on this computer, as chips, and a line about what is left out. */
+    function categoryContents(t, id, inv) {
+      if (inv === null) return null
+      if (id === 'settings') {
+        return { chips: inv.settings.map(kind => ({ label: t(`kind.${kind}`, { name: '' }) })) }
+      }
+      if (id === 'secrets') {
+        return {
+          chips: [...inv.secrets.filter(x => !x.excluded).map(x => ({ label: x.name })),
+            ...inv.secrets.filter(x => x.excluded).map(x => ({ label: x.name, muted: true, title: t('inv.keyLeftTitle') }))],
+        }
+      }
+      if (id === 'skills') {
+        return {
+          chips: inv.skills.map(name => ({ label: name })),
+          note: inv.linkedSkills.length > 0 ? t(inv.skills.length > 0 ? 'inv.linked' : 'inv.skillsOnlyLinked', { n: inv.linkedSkills.length }) : null,
+        }
+      }
+      const chips = inv.plugins.map(p => ({ label: localTitle(t, p.title) }))
+      for (const p of inv.localPlugins) {
+        const name = localTitle(t, p.title)
+        if (p.via === 'git') {
+          const warn = p.unpushed > 0 ? t('note.unpushed', { name: '', n: p.unpushed }).trim() : p.dirty ? t('note.dirtyShort') : ''
+          chips.push({ label: name, kind: 'link', warn: warn !== '', title: `${t('inv.localGit', { name, repo: repoName(p.url) })}${warn ? ` · ${warn}` : ''}` })
+        } else {
+          chips.push({ label: `${name} · ${t('inv.sourceShort')}`, title: t('inv.localFiles', { name }) })
+        }
+      }
+      return { chips }
+    }
+    
+    /** One "what to sync" row: an icon tile, what it is, what this computer holds, and its switch. */
     function CategoryRow({ t, id, on, onChange, disabled, inv, status, onSetPass }) {
-      let detail = null
       let desc = t(`category.${id}Hint`)
       let control = h(Toggle, { checked: on, disabled, label: t(`category.${id}`), onChange })
-      if (id === 'secrets' && !status.hasPassphrase) {
+      const noPass = id === 'secrets' && !status.hasPassphrase
+      if (noPass) {
         // Without a passphrase nothing is encrypted, so nothing is uploaded: show it off and offer the fix here.
         desc = t('passNeeded')
         control = [h(LinkButton, { key: 'set', onClick: onSetPass }, t('setPass')), h(Toggle, { key: 'tg', checked: false, disabled: true, label: t('category.secrets'), onChange })]
       }
-      if (inv !== null) {
-        if (id === 'secrets') {
-          const synced = inv.secrets.filter(x => !x.excluded).map(x => x.name)
-          const left = inv.secrets.filter(x => x.excluded).map(x => x.name)
-          detail = [synced.length === 0 ? t('inv.none') : t('inv.keys', { n: synced.length, names: nameList(t, synced, 3) }),
-            left.length > 0 && t('inv.keysLeft', { names: left.join(t('listSep')) })].filter(Boolean).join(' · ')
-        } else if (id === 'skills') {
-          detail = inv.skills.length > 0 ? t('inv.skills', { n: inv.skills.length, names: nameList(t, inv.skills, 4) })
-            : inv.linkedSkills.length > 0 ? t('inv.skillsOnlyLinked', { n: inv.linkedSkills.length }) : t('inv.none')
-          if (inv.skills.length > 0 && inv.linkedSkills.length > 0) detail += ` · ${t('inv.linked', { n: inv.linkedSkills.length })}`
-        } else if (id === 'plugins') {
-          const names = inv.plugins.map(p => localTitle(t, p.title))
-          const lines = [names.length > 0 && t('inv.plugins', { n: names.length, names: nameList(t, names, 3) }),
-            ...inv.localPlugins.map(p => localPluginLine(t, p))].filter(Boolean)
-          detail = lines.length === 0 ? t('inv.none') : h(React.Fragment, null, lines.map((line, i) => h('div', { key: i }, line)))
-        }
-      }
-      return h(Row, { title: t(`category.${id}`), desc, detail }, control)
+      const contents = categoryContents(t, id, inv)
+      const off = !on || noPass
+      return h('div', { className: 'dgs-row dgs-cat', 'data-off': off ? '' : undefined },
+        h('span', { className: 'dgs-tile', 'aria-hidden': true }, h(Icon, { name: id, size: 18 })),
+        h('div', { className: 'dgs-text' },
+          h('div', { className: 'dgs-title' }, t(`category.${id}`)),
+          h('div', { className: 'dgs-desc' }, desc),
+          contents !== null && (contents.chips.length > 0
+            ? h(Chips, { t, items: contents.chips })
+            : h('div', { className: 'dgs-detail' }, t('inv.none'))),
+          contents?.note && h('div', { className: 'dgs-desc' }, contents.note)),
+        h('div', { className: 'dgs-actions' }, control))
     }
     
     /**
@@ -1550,7 +1693,7 @@ window.__ModuleLoader__.load({
           h('ul', { className: 'dgs-versions' }, backups.slice(0, shown).map(entry => h('li', { key: entry.name, className: 'dgs-version' },
             h('div', { className: 'dgs-text' },
               h('div', { className: 'dgs-title' }, formatTime(entry.at)),
-              h('div', { className: 'dgs-desc' }, `${t(`reason.${entry.reason}`)} · ${formatSize(entry.size)}`)),
+              h('div', { className: 'dgs-desc' }, h('span', { className: 'dgs-reason', 'data-reason': entry.reason }, t(`reason.${entry.reason}`)), ` · ${formatSize(entry.size)}`)),
             h(LinkButton, { onClick: () => onRestore(entry.name) }, t('restoreAction'))))),
           backups.length > shown && h('div', { className: 'dgs-versions-more' },
             h(LinkButton, { onClick: () => setShown(shown + VERSIONS_PAGE * 3) }, t('versionsMore', { n: Math.min(VERSIONS_PAGE * 3, backups.length - shown), left: backups.length - shown })))))
@@ -1674,7 +1817,7 @@ window.__ModuleLoader__.load({
       const autoDesc = s.interval === 0 ? t('autoOffHint')
         : connected && pending !== null ? t('autoPaused')
           : connected ? t('autoHint', { every: t(`every.${s.interval}`) }) : t('autoHintLocal', { every: t(`every.${s.interval}`) })
-      const scheduleSection = h(Section, { title: t('section.schedule') },
+      const scheduleSection = h(Section, { title: t('section.schedule'), icon: 'clock' },
         h(Row, { title: t('auto'), desc: autoDesc }, h(Segmented, {
           label: t('auto'), value: s.interval, disabled: busy,
           options: [0, 15, 60, 1440].map(n => ({ value: n, label: t(`interval.${n}`) })),
@@ -1686,7 +1829,7 @@ window.__ModuleLoader__.load({
           onChange: backupKeep => save({ backupKeep }),
         })))
       // While a found backup waits for Restore or Merge, the card holds those choices; the rows would repeat them.
-      const githubSection = connected && h(Section, { title: t('section.github') },
+      const githubSection = connected && h(Section, { title: t('section.github'), icon: 'sync' },
         pending === null && h(Row, { title: t('preview'), desc: t('previewHint') },
           h(LinkButton, { onClick: () => setDialog({ kind: 'preview' }), disabled: running !== null }, t('previewAction'))),
         h(Row, { title: t('mode'), desc: t(s.mode === 'two-way' ? 'modeTwoWayHint' : 'modeUploadHint') }, h(Segmented, {
@@ -1699,22 +1842,21 @@ window.__ModuleLoader__.load({
             ? h(InlineConfirm, { t, text: t('restoreConfirm'), confirmLabel: t('restoreAction2'), onConfirm: operate('restore'), onCancel: () => setConfirming(null) })
             : h(LinkButton, { onClick: () => setConfirming('restore'), disabled: running !== null }, t('restoreAction'))))
     
-      const whatSection = h(Section, { title: t('whatToSync'), aside: h('span', { className: 'dgs-section-note' }, t(status.hasPassphrase ? 'whatToSyncNote' : 'whatToSyncNoteNoPass')) },
+      const whatSection = h(Section, { title: t('whatToSync'), icon: 'layers', footer: t('notSynced'), aside: h('span', { className: 'dgs-section-note' }, t(status.hasPassphrase ? 'whatToSyncNote' : 'whatToSyncNoteNoPass')) },
         CATEGORY_IDS.map(id => h(CategoryRow, {
           key: id, t, id, inv, status, on: s.categories[id] === true, disabled: busy,
           onChange: on => save({ categories: { [id]: on } }), onSetPass: openPassphrase,
-        })),
-        h('p', { className: 'dgs-footnote' }, t('notSynced')))
+        })))
     
       const backupDesc = status.backupError
         ? t('backupFailed', { time: relativeTime(t, status.backupError.at), message: errorText(t, status.backupError.error) })
         : backupNote ?? (backups.length === 0 ? t('versionsNone') : t('versionsSummary', { n: backups.length, time: relativeTime(t, backups[0].at) }))
-      const localSection = h(Section, { title: t('section.local'), aside: h('span', { className: 'dgs-section-note' }, t('localNote')) },
+      const localSection = h(Section, { title: t('section.local'), icon: 'archive', aside: h('span', { className: 'dgs-section-note' }, t('localNote')) },
         h(VersionsRow, {
           t, backups, desc: backupDesc, descState: status.backupError ? 'error' : undefined, running, onBackup: backupNow,
           onRestore: name => setDialog({ kind: 'apply', source: { kind: 'local', name } }),
         }),
-        h(Row, { title: t('backupFolder'), desc: status.backupDir }, [
+        h(Row, { title: t('backupFolder'), desc: h('span', { className: 'dgs-path' }, status.backupDir) }, [
           status.canChooseFolder && h(LinkButton, { key: 'change', onClick: guard(async () => statusStore.set(await api('choose-folder'))) }, t('change')),
           status.backupDirCustom && h(LinkButton, { key: 'reset', onClick: () => save({ backupDir: null }) }, t('resetFolder')),
           h(LinkButton, { key: 'show', onClick: guard(() => api('reveal')) }, t('show')),
@@ -1769,7 +1911,7 @@ window.__ModuleLoader__.load({
         ctx.effect(() => {
           const style = document.createElement('style')
           style.dataset.plugin = PLUGIN_ID
-          style.textContent = CSS
+          style.textContent = `.dgs{--dgs-link-icon:${LINK_ICON_CSS}}\n${CSS}`
           document.head.appendChild(style)
           return () => { style.remove() }
         }, 'github-sync: styles')

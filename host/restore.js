@@ -10,7 +10,9 @@ import { PLUGINS_FILE, categoryOf, collectLocal, summarize } from './items.js'
 import { applyPulls } from './pull.js'
 
 export async function applyArchive(engine, { body, env, categories }) {
-  const on = category => categories[category] === true
+  // Only categories the archive holds: choosing one it lacks would delete this computer's copy.
+  const held = new Set(Array.isArray(body.categories) ? body.categories : [])
+  const on = category => categories[category] === true && held.has(category)
   const actions = []
   const files = body.files ?? {}
   for (const key of Object.keys(files)) {

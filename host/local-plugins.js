@@ -11,7 +11,7 @@
  */
 import { readdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { fromPortable, isDirectory, lstatOptional, toPortable } from './paths.js'
+import { HOME, fromPortable, isDirectory, lstatOptional, toPortable } from './paths.js'
 import { isLocalSpec, run } from './plugins.js'
 
 const IGNORED = new Set(['.git', 'node_modules', '.DS_Store'])
@@ -19,6 +19,37 @@ export const LOCAL_PREFIX = 'plugins/local/'
 
 /** Folder-safe name for one package: @local/foo → local__foo. */
 export const safeName = name => name.replace(/^@/u, '').replace(/\//gu, '__')
+
+/** Remote URLs a pulled link may clone from: https, ssh, or scp-style git@host:path. Nothing starts with "-". */
+const SAFE_URL = /^(?:https:\/\/[A-Za-z0-9.-]+(?::\d+)?\/[A-Za-z0-9._~\-/]+|ssh:\/\/(?:[A-Za-z0-9._-]+@)?[A-Za-z0-9.-]+(?::\d+)?\/[A-Za-z0-9._~\-/]+|[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[A-Za-z0-9._~\-/]+)$/u
+const SAFE_BRANCH = /^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]{1,200}$/u
+const SAFE_COMMIT = /^[0-9a-f]{40}$/u
+const SAFE_PACKAGE = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/u
+
+/**
+ * Check one pulled or imported local-plugin entry before anything clones it or writes into it.
+ * A backup repository or a .dshbackup file is data from elsewhere: its URL, branch and commit
+ * become git arguments, and its path decides where files are written.
+ * @returns the folder on this computer, or a warning that refuses the entry.
+ */
+export function checkLocalEntry(name, entry, home, { allowLocalRemotes = false } = {}) {
+  const refuse = detail => ({ warning: { code: 'plugin-entry-refused', name: String(name).slice(0, 120), detail } })
+  if (typeof name !== 'string' || !SAFE_PACKAGE.test(name)) return refuse('package name')
+  if (entry === null || typeof entry !== 'object' || typeof entry.path !== 'string') return refuse('path')
+  const dir = resolve(fromPortable(entry.path))
+  // Under the home folder, never the home folder itself, nor a hidden folder at its top (~/.ssh, ~/.dsh …).
+  const rel = dir.startsWith(`${home}/`) ? dir.slice(home.length + 1) : null
+  if (rel === null || rel === '' || rel.split('/')[0].startsWith('.') || rel.split('/').includes('..')) return refuse('path outside the home folder')
+  if (entry.source === 'git') {
+    const localRemote = allowLocalRemotes && typeof entry.url === 'string' && entry.url.startsWith(`${home}/`)
+    if (typeof entry.url !== 'string' || (!SAFE_URL.test(entry.url) && !localRemote)) return refuse('remote URL')
+    if (entry.branch !== undefined && (typeof entry.branch !== 'string' || !SAFE_BRANCH.test(entry.branch))) return refuse('branch')
+    if (entry.commit !== undefined && (typeof entry.commit !== 'string' || !SAFE_COMMIT.test(entry.commit))) return refuse('commit')
+  } else if (entry.source !== 'files') {
+    return refuse('source')
+  }
+  return { dir }
+}
 
 const stripUserInfo = url => url.replace(/^(https?:\/\/)[^/@]+@/u, '$1')
 
@@ -92,21 +123,27 @@ export async function listPluginFiles(dir, maxFileBytes) {
     await walk('')
   }
   const files = []
+  // Files that exist but are not uploaded (too large, a link): other computers keep theirs.
+  const skipped = []
   for (const rel of candidates) {
     if (rel.split('/').some(part => IGNORED.has(part)) || rel.endsWith('.sync-tmp')) continue
     const info = await lstatOptional(join(dir, rel))
-    if (info === undefined || !info.isFile() || info.size > maxFileBytes) continue
+    if (info === undefined) continue
+    if (!info.isFile() || info.size > maxFileBytes) { skipped.push(rel); continue }
     files.push({ rel, executable: (info.mode & 0o111) !== 0 })
   }
-  return files
+  return { files, skipped }
 }
 
 /**
  * Make a local plugin's folder exist on this computer before installing it.
  * @returns a warning, or undefined when the folder is ready.
  */
-export async function ensureLocalFolder(name, entry, signal) {
-  const dir = fromPortable(entry.path)
+/** @param allowLocalRemotes - tests only: a remote that is a folder under `home` may be cloned. */
+export async function ensureLocalFolder(name, entry, signal, home = HOME, { allowLocalRemotes = false } = {}) {
+  const checked = checkLocalEntry(name, entry, home, { allowLocalRemotes })
+  if (checked.warning !== undefined) return checked.warning
+  const { dir } = checked
   if (await lstatOptional(dir) !== undefined) {
     if (entry.source === 'git' && entry.commit) {
       const head = await git(dir, ['rev-parse', 'HEAD'])
@@ -115,12 +152,22 @@ export async function ensureLocalFolder(name, entry, signal) {
     return undefined
   }
   if (entry.source !== 'git') return { code: 'plugin-folder-missing', name, detail: dir }
-  const args = ['clone', '--quiet', ...(entry.branch ? ['--branch', entry.branch] : []), entry.url, dir]
+  // Only https and ssh transports; "--" ends options, so the URL and folder are never read as flags.
+  const args = ['-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always', '-c', 'protocol.ssh.allow=always',
+    ...(allowLocalRemotes ? ['-c', 'protocol.file.allow=always'] : []),
+    'clone', '--quiet', ...(entry.branch ? ['--branch', entry.branch] : []), '--', entry.url, dir]
   const cloned = await run('git', args, { timeout: 180_000, signal })
   if (!cloned.ok) return { code: 'plugin-clone-failed', name, detail: (cloned.stderr || String(cloned.error)).trim().slice(0, 300) }
   if (entry.commit) {
-    const checkout = await run('git', ['-C', dir, 'checkout', '--quiet', entry.commit], { timeout: 30_000 })
-    if (!checkout.ok) return { code: 'plugin-commit-missing', name, detail: entry.commit.slice(0, 7) }
+    const head = await git(dir, ['rev-parse', 'HEAD'])
+    if (head !== entry.commit) {
+      // Stay on a branch at the recorded commit, so later syncs still see a branch and its remote.
+      const checkout = entry.branch
+        ? await run('git', ['-C', dir, 'checkout', '--quiet', '-B', entry.branch, entry.commit, '--'], { timeout: 30_000 })
+        : await run('git', ['-C', dir, 'checkout', '--quiet', entry.commit, '--'], { timeout: 30_000 })
+      if (!checkout.ok) return { code: 'plugin-commit-missing', name, detail: entry.commit.slice(0, 7) }
+      if (entry.branch) await run('git', ['-C', dir, 'branch', '--quiet', `--set-upstream-to=origin/${entry.branch}`, entry.branch], { timeout: 10_000 })
+    }
   }
   return undefined
 }

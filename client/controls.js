@@ -24,10 +24,12 @@ function Toggle({ checked, onChange, label, disabled }) {
 }
 
 /** A titled group of rows, like the host's settings sections. */
-function Section({ title, aside, children }) {
+function Section({ title, icon, aside, footer, children }) {
   return h('section', { className: 'dgs-section' },
-    h('div', { className: 'dgs-section-head' }, h('h3', { className: 'dgs-section-title' }, title), aside),
-    h('div', { className: 'dgs-section-body' }, children))
+    h('div', { className: 'dgs-section-head' },
+      h('h3', { className: 'dgs-section-title' }, icon && h(Icon, { name: icon, size: 14 }), title), aside),
+    h('div', { className: 'dgs-section-body' }, children),
+    footer && h('p', { className: 'dgs-footnote' }, footer))
 }
 
 function Segmented({ label, value, options, onChange, disabled }) {

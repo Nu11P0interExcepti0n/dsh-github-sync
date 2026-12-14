@@ -1,0 +1,102 @@
+<!doctype html>
+<!--
+  Renders the plugin's real settings page (client.js) inside a copy of DSH's settings panel,
+  styled by DSH's own design-platform.css, with sample data from scenarios.js. Used by
+  test/shots/capture.sh to make the README screenshots and to review the UI. The page talks
+  to no Host: fetch is answered from the chosen scenario.
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>dsh-github-sync screenshots</title>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="design-platform.css">
+<link rel="stylesheet" href="scrollbar.css">
+<link rel="stylesheet" href="corner-shape.css">
+<style>
+  /* The settings panel shell from dsh-client-ui-settings-general SettingsRoot.module.css. */
+  html, body { margin: 0; height: 100%; }
+  body { font-family: var(--dsw-font-family); font-size: 14px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); -webkit-font-smoothing: antialiased; }
+  .stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--dsw-alias-bg-base); }
+  .stage::before { content: ''; position: absolute; inset: 0; background: var(--dsw-alias-bg-mask-1); }
+  .panel { position: relative; z-index: 1; display: grid; grid-template-columns: 188px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: 'title header' 'nav options'; width: 800px; height: var(--panel-height, 760px); border-radius: var(--dsw-radius-panel); overflow: hidden;
+    background: var(--dsw-alias-bg-layer-2); box-shadow: var(--dsw-elevation-prominent);
+    --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2); --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); }
+  .navTitle { grid-area: title; padding: 22px 12px 8px 24px; font-size: 16px; line-height: 24px; font-weight: 500; }
+  .nav { grid-area: nav; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 0; }
+  .navCell { display: flex; align-items: center; gap: 8px; height: 40px; padding: 9px 16px 9px 12px; box-sizing: border-box; border-radius: var(--dsw-radius-md); font-size: 14px; line-height: 22px; }
+  .navCell.active { background: var(--dsw-specific-sidebar-nav-item-active); }
+  .navIcon { display: flex; flex: none; width: 16px; height: 16px; color: var(--dsw-alias-label-secondary); }
+  .header { grid-area: header; height: 54px; }
+  .options { grid-area: options; min-width: 0; min-height: 0; padding: 0 24px 24px; overflow-y: auto; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="panel" role="dialog">
+    <div class="navTitle" id="nav-title">设置</div>
+    <nav class="nav" id="nav"></nav>
+    <div class="header"></div>
+    <div class="options" id="options"></div>
+  </div>
+</div>
+<script src="react/umd/react.production.min.js"></script>
+<script src="react-dom/umd/react-dom.production.min.js"></script>
+<script src="scenarios.js"></script>
+<script>
+  // Minimal stand-ins for the DSH Client: module loader, locale and slot registry.
+  const params = new URLSearchParams(location.search)
+  const scenario = SCENARIOS[params.get('s') || 'connected']
+  const lang = params.get('lang') || 'zh'
+  if (params.get('theme') === 'dark') document.body.setAttribute('data-ds-dark-theme', '')
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
+  document.documentElement.setAttribute('data-platform', 'darwin')
+  if (scenario.height) document.querySelector('.panel').style.setProperty('--panel-height', `${scenario.height}px`)
+
+  window.fetch = async (url, init = {}) => {
+    const name = String(url).replace(/^api\/github-sync\//, '').split('?')[0]
+    const body = scenario.routes[name] ?? scenario.routes['*']
+    const value = typeof body === 'function' ? body(init) : body
+    return new Response(JSON.stringify(value ?? {}), { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+
+  let plugin
+  window.__ModuleLoader__ = { load: (mod) => { plugin = mod } }
+  const dicts = {}
+  const slots = []
+  const ctx = {
+    effect: (fn) => fn(),
+    locale: {
+      register: (ns, l, d) => { dicts[l] = d; return () => {} },
+      bind: () => (k, p = {}) => (dicts[lang][k] ?? k).replace(/\{(\w+)\}/g, (_, x) => String(p[x] ?? '')),
+    },
+    slots: { inject: (n, f) => f(), register: (o, c) => { slots.push([o, c]); return () => {} } },
+  }
+  const script = document.createElement('script')
+  script.src = 'client.js'
+  script.onload = () => {
+    const api = plugin.factory(n => (n === 'react' ? React : n === 'react-dom' ? ReactDOM : null))
+    api.apply(ctx)
+    const t = ctx.locale.bind()
+    const [, Section] = slots.find(([o]) => o.name === 'settings.section')
+    const [, Icon] = slots.find(([o]) => o.name === 'settings.section.icon')
+    // The settings navigation, with this plugin's row selected.
+    const nav = [['账户', 'Account'], ['常规', 'General'], ['模型', 'Models'], ['插件', 'Plugins'], ['Agent 预设', 'Agent presets']]
+    const navEl = document.getElementById('nav')
+    for (const [zh, en] of nav) navEl.insertAdjacentHTML('beforeend', `<div class="navCell"><span class="navIcon"></span>${lang === 'zh' ? zh : en}</div>`)
+    const mine = document.createElement('div')
+    mine.className = 'navCell active'
+    const iconHost = document.createElement('span'); iconHost.className = 'navIcon'
+    mine.append(iconHost, document.createTextNode(t('nav')))
+    navEl.append(mine)
+    document.getElementById('nav-title').textContent = lang === 'zh' ? '设置' : 'Settings'
+    ReactDOM.createRoot(iconHost).render(React.createElement(Icon, { size: 16, active: true }))
+    ReactDOM.createRoot(document.getElementById('options')).render(React.createElement(Section, { t }))
+    // A scenario may open a dialog or expand a row after the page renders.
+    setTimeout(() => { scenario.after?.(document); setTimeout(() => { document.body.dataset.ready = '1' }, 400) }, 500)
+  }
+  document.body.append(script)
+</script>
+</body>
+</html>

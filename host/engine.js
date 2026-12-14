@@ -3,11 +3,13 @@ import { createHash } from 'node:crypto'
 import { KDF, checkValue, deriveKeys, newSalt } from './crypto.js'
 import { SyncError, failure } from './errors.js'
 import { GitHub, GitHubError } from './github.js'
-import { MANIFEST, stableJson } from './items.js'
+import { MANIFEST, localDirs, stableJson } from './items.js'
+import { localPlugins } from './local-plugins.js'
+import { HOME } from './paths.js'
 import { rewrapSecrets, runOnce } from './run.js'
 import { LocalBackups, snapshotBody } from './archive.js'
 import { applyArchive } from './restore.js'
-import { optionalBundles } from './plugins.js'
+import { optionalBundles, readProfileManifest } from './plugins.js'
 import { parseRepo, repoKey } from './store.js'
 
 export { SyncError }
@@ -21,8 +23,9 @@ function contentHash(body) {
 }
 
 export class SyncEngine {
-  constructor({ store, credentials, pluginManager, logger, home, profileDir, selfName, selfDir, config }) {
-    Object.assign(this, { store, credentials, pluginManager, logger, home, profileDir, selfName, selfDir, config })
+  /** @param userHome - the folder pulled local plugins must live under; the user's home folder unless a test sets one. */
+  constructor({ store, credentials, pluginManager, logger, home, profileDir, selfName, selfDir, config, userHome = HOME, allowLocalRemotes = false }) {
+    Object.assign(this, { store, credentials, pluginManager, logger, home, profileDir, selfName, selfDir, config, userHome, allowLocalRemotes })
     this.keyCache = new Map()
     this.current = undefined
     this.currentKind = null
@@ -41,7 +44,7 @@ export class SyncEngine {
   env(settings, categories = settings.categories) {
     return {
       home: this.home, profileDir: this.profileDir, selfName: this.selfName, selfDir: this.selfDir, settings,
-      categories, maxFileBytes: this.config.maxFileBytes, excludeSecrets: settings.excludeSecrets,
+      categories, maxFileBytes: this.config.maxFileBytes, excludeSecrets: settings.excludeSecrets, userHome: this.userHome, allowLocalRemotes: this.allowLocalRemotes,
     }
   }
 
@@ -242,6 +245,20 @@ export class SyncEngine {
       await this.store.saveSecrets({ passphrase: next })
       return { ok: true, rewrapped: false }
     }
+    // Another computer may already have changed it: a new passphrase that opens GitHub's backup is
+    // simply taken over, with nothing to re-encrypt and no need for the old one.
+    if (connected) {
+      const remote = await this.readRemote(this.client(secrets.token), settings.repo)
+      if (remote.manifest?.crypto) {
+        let matches = false
+        try { await this.checkPassphrase(next, remote.manifest); matches = true } catch { /* not GitHub's passphrase */ }
+        if (matches) {
+          this.keyCache.clear()
+          await this.store.saveSecrets({ passphrase: next })
+          return { ok: true, rewrapped: false, matched: true }
+        }
+      }
+    }
     if (current !== saved) throw new SyncError('wrong-passphrase', 'The current passphrase is not correct.')
     if (next.length < MIN_PASSPHRASE) throw new SyncError('short-passphrase', 'Use at least 8 characters.')
     let rewrapped = false
@@ -261,6 +278,10 @@ export class SyncEngine {
     const settings = await this.store.settings()
     const backupName = await this.backupBeforeChange(settings, label === 'file' ? 'before-import' : 'before-restore')
     const env = this.env(settings, categories)
+    // Source of local plugins without a remote goes to their checked folders, as in a sync.
+    const here = (await localPlugins(await readProfileManifest(this.profileDir), this.profileDir, this.selfName, this.selfDir))
+      .filter(plugin => !plugin.self && plugin.name !== this.selfName)
+    env.localDirs = await localDirs(here, this.userHome, categories.plugins ? body.plugins : null)
     const { warnings, applied } = await applyArchive(this, { body, env, categories })
     const result = {
       ok: true, kind: 'import', label, at: new Date().toISOString(), applied, warnings, backupName,

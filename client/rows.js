@@ -37,6 +37,9 @@ function noteText(t, note) {
   return t(`note.${note.code}`, { name: note.name, n: note.n ?? 0 })
 }
 
+/** The state icon of the status card: what the card is about, with a dot for how it went. */
+const CARD_ICON = { idle: 'offline', busy: 'sync', warn: 'warn', error: 'error', ok: 'sync' }
+
 /** The state line and the one thing that needs attention, at the top of the page. */
 function StatusCard({ t, status, busy, running, onSync, onEdit, onConnect, editing, notices }) {
   const last = status.lastResult
@@ -69,23 +72,25 @@ function StatusCard({ t, status, busy, running, onSync, onEdit, onConnect, editi
   // Repository link, then the detail, joined by one separator only when both are present.
   const detailLine = []
   if (status.connected) detailLine.push(h('span', { key: 'repo', className: 'dgs-card-repo' }, h(RepoLink, { repo: status.repo })))
-  const errorDetail = tone === 'error' && detail ? h('span', { key: 'err', className: 'dgs-card-error' }, detail) : detail
   if (detail) {
     if (detailLine.length > 0) detailLine.push(' · ')
-    detailLine.push(errorDetail)
+    detailLine.push(tone === 'error' ? h('span', { key: 'err', className: 'dgs-card-error' }, detail) : detail)
   }
   return h('div', { className: 'dgs-card', 'data-tone': tone },
     h('div', { className: 'dgs-card-main' },
-      h('span', { className: 'dgs-dot', 'data-tone': tone, 'aria-hidden': true }),
+      h('span', { className: 'dgs-hero', 'data-tone': tone, 'aria-hidden': true },
+        h(Icon, { name: CARD_ICON[tone], size: 20 }),
+        tone !== 'idle' && h('span', { className: 'dgs-dot', 'data-tone': tone })),
       h('div', { className: 'dgs-text' },
         h('div', { className: 'dgs-card-title' }, headline),
         h('div', { className: 'dgs-desc' }, detailLine)),
       h('div', { className: 'dgs-actions' }, status.connected
         ? [
-            // Same label and width while running; the spinner says it is busy.
-            h('button', { key: 'sync', type: 'button', className: 'dgs-btn', onClick: onSync, disabled: running !== null || status.pendingChoice !== null, 'aria-busy': busy || undefined },
-              busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('syncNow')),
             h(LinkButton, { key: 'edit', onClick: onEdit, disabled: busy, expanded: editing }, t('edit')),
+            // Same label and width while running; the spinner says it is busy. While a found backup
+            // waits for Restore or Merge, those buttons below are the actions, so Sync now is not shown.
+            status.pendingChoice === null && h('button', { key: 'sync', type: 'button', className: 'dgs-btn', onClick: onSync, disabled: running !== null, 'aria-busy': busy || undefined },
+              busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('syncNow')),
           ]
         : !editing && h('button', { type: 'button', className: 'dgs-btn', onClick: onConnect }, t('connect')))),
     notices.length > 0 && h('div', { className: 'dgs-card-notices' }, notices))
@@ -98,43 +103,72 @@ function localTitle(t, title) {
   return title?.[lang] ?? Object.entries(title ?? {}).find(([key]) => key.startsWith(lang))?.[1] ?? title?.en ?? ''
 }
 
-/** How one local-folder plugin syncs: a link to its remote, or its source in the backup. */
-function localPluginLine(t, plugin) {
-  const name = localTitle(t, plugin.title)
-  if (plugin.via === 'files') return t('inv.localFiles', { name })
-  const repo = (plugin.url ?? '').replace(/^https?:\/\/(www\.)?github\.com\//u, '').replace(/^git@github\.com:/u, '').replace(/\.git$/u, '')
-  const warn = plugin.unpushed > 0 ? t('note.unpushed', { name: '', n: plugin.unpushed }).trim() : plugin.dirty ? t('note.dirtyShort') : ''
-  return `${t('inv.localGit', { name, repo })}${warn ? `（${warn}）` : ''}`
+const repoName = url => (url ?? '').replace(/^https?:\/\/(www\.)?github\.com\//u, '').replace(/^git@github\.com:/u, '').replace(/\.git$/u, '')
+
+/** Names as small chips; the rest folds into "+N". A muted chip is on this computer but not synced. */
+function Chips({ t, items, max = 6 }) {
+  const shown = items.slice(0, max)
+  return h('div', { className: 'dgs-chips' },
+    shown.map((item, i) => h('span', {
+      key: i, className: 'dgs-chip', title: item.title ?? item.label,
+      'data-muted': item.muted ? '' : undefined, 'data-kind': item.kind, 'data-warn': item.warn ? '' : undefined,
+    }, item.label)),
+    items.length > max && h('span', { className: 'dgs-more' }, t('chipsMore', { n: items.length - max })))
 }
 
-/** One "what to sync" row with what it covers on this computer. */
+/** What one category holds on this computer, as chips, and a line about what is left out. */
+function categoryContents(t, id, inv) {
+  if (inv === null) return null
+  if (id === 'settings') {
+    return { chips: inv.settings.map(kind => ({ label: t(`kind.${kind}`, { name: '' }) })) }
+  }
+  if (id === 'secrets') {
+    return {
+      chips: [...inv.secrets.filter(x => !x.excluded).map(x => ({ label: x.name })),
+        ...inv.secrets.filter(x => x.excluded).map(x => ({ label: x.name, muted: true, title: t('inv.keyLeftTitle') }))],
+    }
+  }
+  if (id === 'skills') {
+    return {
+      chips: inv.skills.map(name => ({ label: name })),
+      note: inv.linkedSkills.length > 0 ? t(inv.skills.length > 0 ? 'inv.linked' : 'inv.skillsOnlyLinked', { n: inv.linkedSkills.length }) : null,
+    }
+  }
+  const chips = inv.plugins.map(p => ({ label: localTitle(t, p.title) }))
+  for (const p of inv.localPlugins) {
+    const name = localTitle(t, p.title)
+    if (p.via === 'git') {
+      const warn = p.unpushed > 0 ? t('note.unpushed', { name: '', n: p.unpushed }).trim() : p.dirty ? t('note.dirtyShort') : ''
+      chips.push({ label: name, kind: 'link', warn: warn !== '', title: `${t('inv.localGit', { name, repo: repoName(p.url) })}${warn ? ` · ${warn}` : ''}` })
+    } else {
+      chips.push({ label: `${name} · ${t('inv.sourceShort')}`, title: t('inv.localFiles', { name }) })
+    }
+  }
+  return { chips }
+}
+
+/** One "what to sync" row: an icon tile, what it is, what this computer holds, and its switch. */
 function CategoryRow({ t, id, on, onChange, disabled, inv, status, onSetPass }) {
-  let detail = null
   let desc = t(`category.${id}Hint`)
   let control = h(Toggle, { checked: on, disabled, label: t(`category.${id}`), onChange })
-  if (id === 'secrets' && !status.hasPassphrase) {
+  const noPass = id === 'secrets' && !status.hasPassphrase
+  if (noPass) {
     // Without a passphrase nothing is encrypted, so nothing is uploaded: show it off and offer the fix here.
     desc = t('passNeeded')
     control = [h(LinkButton, { key: 'set', onClick: onSetPass }, t('setPass')), h(Toggle, { key: 'tg', checked: false, disabled: true, label: t('category.secrets'), onChange })]
   }
-  if (inv !== null) {
-    if (id === 'secrets') {
-      const synced = inv.secrets.filter(x => !x.excluded).map(x => x.name)
-      const left = inv.secrets.filter(x => x.excluded).map(x => x.name)
-      detail = [synced.length === 0 ? t('inv.none') : t('inv.keys', { n: synced.length, names: nameList(t, synced, 3) }),
-        left.length > 0 && t('inv.keysLeft', { names: left.join(t('listSep')) })].filter(Boolean).join(' · ')
-    } else if (id === 'skills') {
-      detail = inv.skills.length > 0 ? t('inv.skills', { n: inv.skills.length, names: nameList(t, inv.skills, 4) })
-        : inv.linkedSkills.length > 0 ? t('inv.skillsOnlyLinked', { n: inv.linkedSkills.length }) : t('inv.none')
-      if (inv.skills.length > 0 && inv.linkedSkills.length > 0) detail += ` · ${t('inv.linked', { n: inv.linkedSkills.length })}`
-    } else if (id === 'plugins') {
-      const names = inv.plugins.map(p => localTitle(t, p.title))
-      const lines = [names.length > 0 && t('inv.plugins', { n: names.length, names: nameList(t, names, 3) }),
-        ...inv.localPlugins.map(p => localPluginLine(t, p))].filter(Boolean)
-      detail = lines.length === 0 ? t('inv.none') : h(React.Fragment, null, lines.map((line, i) => h('div', { key: i }, line)))
-    }
-  }
-  return h(Row, { title: t(`category.${id}`), desc, detail }, control)
+  const contents = categoryContents(t, id, inv)
+  const off = !on || noPass
+  return h('div', { className: 'dgs-row dgs-cat', 'data-off': off ? '' : undefined },
+    h('span', { className: 'dgs-tile', 'aria-hidden': true }, h(Icon, { name: id, size: 18 })),
+    h('div', { className: 'dgs-text' },
+      h('div', { className: 'dgs-title' }, t(`category.${id}`)),
+      h('div', { className: 'dgs-desc' }, desc),
+      contents !== null && (contents.chips.length > 0
+        ? h(Chips, { t, items: contents.chips })
+        : h('div', { className: 'dgs-detail' }, t('inv.none'))),
+      contents?.note && h('div', { className: 'dgs-desc' }, contents.note)),
+    h('div', { className: 'dgs-actions' }, control))
 }
 
 /**
@@ -215,7 +249,7 @@ function VersionsRow({ t, backups, desc, descState, running, onBackup, onRestore
       h('ul', { className: 'dgs-versions' }, backups.slice(0, shown).map(entry => h('li', { key: entry.name, className: 'dgs-version' },
         h('div', { className: 'dgs-text' },
           h('div', { className: 'dgs-title' }, formatTime(entry.at)),
-          h('div', { className: 'dgs-desc' }, `${t(`reason.${entry.reason}`)} · ${formatSize(entry.size)}`)),
+          h('div', { className: 'dgs-desc' }, h('span', { className: 'dgs-reason', 'data-reason': entry.reason }, t(`reason.${entry.reason}`)), ` · ${formatSize(entry.size)}`)),
         h(LinkButton, { onClick: () => onRestore(entry.name) }, t('restoreAction'))))),
       backups.length > shown && h('div', { className: 'dgs-versions-more' },
         h(LinkButton, { onClick: () => setShown(shown + VERSIONS_PAGE * 3) }, t('versionsMore', { n: Math.min(VERSIONS_PAGE * 3, backups.length - shown), left: backups.length - shown })))))

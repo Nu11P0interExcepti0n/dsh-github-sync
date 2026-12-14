@@ -80,7 +80,8 @@ try {
   doc.local['@local/shot'].commit = 'f'.repeat(40)
   const warnings = await applyPluginState({ pluginManager: (await import('./fake.mjs')).fakePluginManager(C.profileDir, []), profileDir: C.profileDir,
     selfName: '@local/dsh-github-sync', target: { ...doc, local: { '@local/shot': doc.local['@local/shot'] } }, additive: true,
-    prepareLocal: (name, entry) => ensureLocalFolder(name, entry), fromPortable: p => p })
+    home: T, allowLocalRemotes: true,
+    prepareLocal: (name, entry) => ensureLocalFolder(name, entry, undefined, T, { allowLocalRemotes: true }), fromPortable: p => p })
   assert.deepEqual(warnings.map(w => w.code), ['plugin-commit-missing'])
   console.log('LOCAL PLUGINS OK')
 } finally {

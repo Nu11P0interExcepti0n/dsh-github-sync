@@ -6,8 +6,8 @@
 import { hostname } from 'node:os'
 import { KDF, checkValue, decrypt, deriveKeys, encrypt, gitBlobSha, newSalt, secretHash } from './crypto.js'
 import { SyncError } from './errors.js'
-import { CATEGORIES, MANIFEST, PLUGINS_FILE, SECRETS_FILE, collectLocal, collectRemote, localDirs, stableJson, summarize } from './items.js'
-import { LOCAL_PREFIX } from './local-plugins.js'
+import { CATEGORIES, MANIFEST, PLUGINS_FILE, SECRETS_FILE, categoryOf, collectLocal, collectRemote, localDirs, stableJson, summarize } from './items.js'
+import { LOCAL_PREFIX, safeName } from './local-plugins.js'
 import { computePlan, nextBase } from './plan.js'
 import { unionPluginState } from './plugins.js'
 import { previewDetails } from './preview.js'
@@ -60,12 +60,18 @@ export async function runOnce(engine, kind, options) {
   env.optionalBundles = await engine.optionalBundles()
   const local = await collectLocal(env, keys)
   const remote = collectRemote(tree, manifest, env)
+  // Items this run cannot judge stay out of the plan on both sides and keep their base: files
+  // here that were not collected (too large, a link), and plugins while DSH's bundle list is unreadable.
+  const frozen = new Set(env.skippedKeys)
+  if (env.pluginsUnavailable) for (const key of remote.keys()) if (categoryOf(key) === 'plugins') frozen.add(key)
+  for (const key of frozen) { local.delete(key); remote.delete(key) }
   // Pulled plugin sources are written to the folders the plugin lists name.
-  const remotePlugins = categories.plugins && tree.has(PLUGINS_FILE)
+  const remotePlugins = categories.plugins && !env.pluginsUnavailable && tree.has(PLUGINS_FILE)
     ? JSON.parse((await gh.blob(repo, tree.get(PLUGINS_FILE).sha)).toString('utf8'))
     : null
-  env.localDirs = localDirs(env.localPlugins, remotePlugins)
-  const notes = localPluginNotes(env.localPlugins)
+  env.localDirs = await localDirs(env.localPlugins, env.userHome, remotePlugins)
+  env.pulledFilePlugins = filePluginNames(remotePlugins)
+  const notes = [...localPluginNotes(env.localPlugins), ...literalSecretNotes(local)]
   const state = await engine.store.state()
   const base = state.repo === repoKey(repo) && state.base !== undefined ? new Map(Object.entries(state.base)) : null
   // resolve picks one side for the saved conflicts; a merge given a choice picks it for every item that differs.
@@ -119,9 +125,24 @@ export async function runOnce(engine, kind, options) {
   }
   const { failed, warnings } = await applyPulls(engine, { actions, source, env })
   const nextHashes = nextBase({ local, remote, base, actions, conflicts, failed })
-  // Categories switched off keep their old base, so turning one back on compares against the last sync.
+  // A plugin list that was only partly applied records what this computer really has now, so the
+  // next sync installs the rest instead of uploading this computer's shorter list as a removal.
+  if (failed.includes(PLUGINS_FILE)) {
+    const now = await pluginsHashNow(env)
+    if (now === undefined) nextHashes.delete(PLUGINS_FILE)
+    else nextHashes.set(PLUGINS_FILE, now)
+  }
+  // Items outside this run (a category switched off, an API key left out, a frozen item) keep their
+  // base, so turning one back on compares against the last sync. An item gone from both sides does
+  // not: its base would make the same content, added again later, look deleted on the other side.
+  const outOfScope = (key) => {
+    if (frozen.has(key)) return true
+    const category = categoryOf(key)
+    if (category === undefined || categories[category] !== true) return true
+    return key.startsWith('secret:') && settings.excludeSecrets.includes(key.split('/').pop())
+  }
   for (const [key, hash] of base ?? []) {
-    if (!local.has(key) && !remote.has(key) && !nextHashes.has(key)) nextHashes.set(key, hash)
+    if (!nextHashes.has(key) && outOfScope(key)) nextHashes.set(key, hash)
   }
   const pulledKeys = actions.filter(a => a.action !== 'push' && a.action !== 'delete-remote').map(a => a.key)
   const result = {
@@ -131,15 +152,48 @@ export async function runOnce(engine, kind, options) {
   }
   // A routine sync that only repeats notes the user already closed (an unpushed plugin, no
   // passphrase) stays closed; anything new, a warning, or a pull that needs a reload shows again.
+  // Read again: the backup taken above, the schedule clock and a closed notice changed it meanwhile.
+  const latest = await engine.store.state()
   result.noteKey = JSON.stringify([notes, result.secretsSkipped])
   if (kind === 'sync' && warnings.length === 0 && !result.reloadSuggested
-    && state.lastResult?.dismissed === true && state.lastResult.noteKey === result.noteKey) result.dismissed = true
+    && latest.lastResult?.dismissed === true && latest.lastResult.noteKey === result.noteKey) result.dismissed = true
   // Any completed sync settles the choice about a backup made elsewhere; pendingChoice is not carried over.
   await engine.store.saveState({
-    ...state, pendingChoice: undefined,
+    ...latest, pendingChoice: undefined,
     repo: repoKey(repo), head, base: Object.fromEntries(nextHashes), conflicts, lastSync: result.at, lastResult: result,
   })
   return result
+}
+
+/** Hash of the plugin list as this computer has it right now. */
+async function pluginsHashNow(env) {
+  const probe = { ...env, categories: { settings: false, secrets: false, skills: false, plugins: true } }
+  return (await collectLocal(probe, undefined)).get(PLUGINS_FILE)?.hash
+}
+
+/** Plugins a plugin document says carry their source: only their files may be deleted here. */
+function filePluginNames(document) {
+  return new Set(Object.entries(document?.local ?? {}).filter(([, entry]) => entry?.source === 'files').map(([name]) => safeName(name)))
+}
+
+/**
+ * Settings files that seem to hold a credential written out in full (a token or API key as a
+ * literal value). They are uploaded as they are, so the user is told; moving the value to an
+ * environment variable or the API keys category keeps it encrypted.
+ */
+export function literalSecretNotes(local) {
+  const notes = []
+  for (const [key, item] of local) {
+    if (categoryOf(key) !== 'settings' || !Buffer.isBuffer(item.bytes)) continue
+    if (hasLiteralSecret(item.bytes.toString('utf8'))) notes.push({ code: 'literal-secret', name: key.split('/').pop() })
+  }
+  return notes
+}
+
+const LITERAL_SECRET = /\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|bearer|token|secret|client[_-]?secret|password|authorization)\b["']?\s*[:=]\s*["']?(?!\$\{|\{\{|env:)(?:Bearer\s+)?([A-Za-z0-9_\-.+/=]{20,})/iu
+
+export function hasLiteralSecret(text) {
+  return LITERAL_SECRET.test(text)
 }
 
 /**

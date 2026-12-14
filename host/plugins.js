@@ -9,6 +9,8 @@
 import { execFile } from 'node:child_process'
 import { readFile, realpath } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { checkLocalEntry } from './local-plugins.js'
+import { HOME } from './paths.js'
 
 export function run(command, args, { cwd, timeout = 60_000, signal } = {}) {
   return new Promise((resolvePromise) => {
@@ -60,8 +62,10 @@ export async function readPluginState(profileDir, selfName, optional, local) {
   const bundles = [...new Set(manifest.dsh?.profile?.bundles ?? [])]
     .filter(name => name !== selfName && (dependencies[name] !== undefined || localEntries[name] !== undefined || optional?.has(name) === true))
     .sort()
+  // `local` is always written once local plugins are read, even empty: a document without it is
+  // from before version 3 and leaves local plugins alone, so removing the last one must still say so.
   const state = { version: 3, bundles, dependencies }
-  if (Object.keys(localEntries).length > 0) state.local = Object.fromEntries(Object.entries(localEntries).sort(([a], [b]) => a.localeCompare(b)))
+  if (local !== undefined) state.local = Object.fromEntries(Object.entries(localEntries).sort(([a], [b]) => a.localeCompare(b)))
   return state
 }
 
@@ -84,7 +88,7 @@ function problem(result) {
  * @param prepareLocal - async (name, entry) => warning | undefined; makes a local plugin's folder exist before it is installed.
  * @returns structured warnings; an empty list means every step succeeded.
  */
-export async function applyPluginState({ pluginManager, profileDir, selfName, target, additive = false, prepareLocal, fromPortable = p => p, logger }) {
+export async function applyPluginState({ pluginManager, profileDir, selfName, target, additive = false, prepareLocal, fromPortable = p => p, logger, home = HOME, allowLocalRemotes = false }) {
   if (pluginManager === undefined) return [{ code: 'no-plugin-manager', name: '', detail: '' }]
   const warnings = []
   const step = async (code, name, action) => {
@@ -120,8 +124,11 @@ export async function applyPluginState({ pluginManager, profileDir, selfName, ta
     await step('install', name, () => pluginManager.installBundle(installSpec(name, entry.spec), { enabled: selected.has(name) }))
   }
   for (const [name, entry] of Object.entries(wantedLocal)) {
-    if (name === selfName || typeof entry?.path !== 'string') continue
-    const dir = fromPortable(entry.path)
+    if (name === selfName) continue
+    // An entry from a backup is checked before its path is installed or written to.
+    const checked = checkLocalEntry(name, entry, home, { allowLocalRemotes })
+    if (checked.warning !== undefined) { warnings.push(checked.warning); continue }
+    const dir = checked.dir
     const current = installed[name]
     const sameFolder = current !== undefined && isLocalSpec(String(current)) && resolve(profileDir, String(current).slice(5)) === dir
     // Prepare first: a folder that cannot be cloned or written is reported, not installed.
@@ -160,7 +167,7 @@ export function unionPluginState(local, remote) {
       .sort(([a], [b]) => a.localeCompare(b))),
   }
   const localPlugins = { ...(local.local ?? {}), ...(remote.local ?? {}) }
-  if (Object.keys(localPlugins).length > 0) state.local = Object.fromEntries(Object.entries(localPlugins).sort(([a], [b]) => a.localeCompare(b)))
+  if (local.local !== undefined || remote.local !== undefined) state.local = Object.fromEntries(Object.entries(localPlugins).sort(([a], [b]) => a.localeCompare(b)))
   return state
 }
 

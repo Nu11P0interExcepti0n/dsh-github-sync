@@ -288,7 +288,9 @@ export function apply(ctx, config = {}) {
     ['reveal', 'POST', async () => {
       const dir = store.backupsDir(await store.settings())
       await mkdir(dir, { recursive: true })
-      await new Promise((resolve) => { execFile('/usr/bin/open', [dir], () => resolve()) })
+      // Opening a folder that is an app or another bundle would launch it; show it in Finder instead.
+      const bundle = /\.(app|bundle|framework|plugin|prefpane|kext|appex|qlgenerator|saver)$/iu.test(dir)
+      await new Promise((resolve) => { execFile('/usr/bin/open', bundle ? ['-R', dir] : [dir], () => resolve()) })
       return { ok: true }
     }],
   ]

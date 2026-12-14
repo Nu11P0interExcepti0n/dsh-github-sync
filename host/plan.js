@@ -60,7 +60,18 @@ export function computePlan({ local, remote, base, mode, restore, choices, choic
  */
 export function nextBase({ local, remote, base, actions, conflicts, failed }) {
   const next = new Map()
-  for (const [key, item] of remote) next.set(key, item.hash)
+  const acted = new Set(actions.map(a => a.key))
+  for (const [key, item] of remote) {
+    // A GitHub item this computer neither has nor took (upload-only mode skips other computers'
+    // items) keeps its previous base. Recording it would make it look deleted here, so switching
+    // to two-way later would delete it from GitHub instead of bringing it in.
+    if (local.get(key)?.hash !== item.hash && !acted.has(key)) {
+      const previous = base?.get(key)
+      if (previous !== undefined) next.set(key, previous)
+      continue
+    }
+    next.set(key, item.hash)
+  }
   for (const { key, action } of actions) {
     if (action === 'push') next.set(key, local.get(key).hash)
     else if (action === 'delete-remote' || action === 'delete-local') next.delete(key)
