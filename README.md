@@ -1,53 +1,76 @@
-# GitHub sync for DeepSeek Harness
+# DSH GitHub Sync · DeepSeek Harness 同步与备份插件
 
-Sync DeepSeek Harness settings across computers through your own private GitHub repository, and keep local backups, like Magpie's Sync & backup page.
+把 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的设置同步到你自己的私有 GitHub 仓库，换电脑时一键恢复；也能只做本机备份、导出和导入。
 
-Open **Settings › Sync & backup**.
+[English](#english)
 
-## What is synced
+## 功能
 
-Each category has its own switch under **What to sync**.
+- **GitHub 同步**：立即同步、预览差异、自动同步（关闭 / 5 分钟 / 15 分钟 / 1 小时），双向同步或只上传，从 GitHub 恢复。本机改动约 1 分钟内自动上传。
+- **按类别开关**：设置与模型、API Key、技能、插件，每类下面列出本机实际有哪些内容。
+- **预览看差异**：配置文件逐行显示增删；插件清单显示安装、卸载、换版本；API Key 只说明增改删，不显示值。
+- **两台电脑都改过**：自动同步跳过这些项，等你看完差异再选用哪一边。
+- **本机备份**：自动备份（每小时 / 每天 / 每周，内容没变就不重复备份），保留 10 / 30 / 100 份，版本列表可按类别恢复；导出、导入 `.dshbackup` 文件。
+- **改动前先备份**：同步、恢复或导入改动本机之前，自动备份一份，弄错了可以从“版本”里退回。
 
-| Category | On this computer | In the repository |
+## 功能截图
+
+<!-- screenshots -->
+
+## 同步哪些内容
+
+| 类别 | 本机位置 | 仓库里 |
 |---|---|---|
-| Settings and models | `~/.dsh/profiles/<profile>/cordis.patch.yml`, `compatibility.json`, `~/.dsh/cordis.patch.yml`, `~/.dsh/AGENTS.md` | `profile/`, `home/` |
-| API keys | `~/.dsh/.credentials.yaml` `refs`, `~/.dsh/.env` | `secrets/secrets.enc`, encrypted |
-| Skills | `~/.dsh/skills/<name>/`, not symbolic links other apps add | `home/skills/` |
-| Plugins | packages installed from npm or a Git repository, and the official optional bundles that are on | `plugins/plugins.json` |
+| 设置与模型 | `~/.dsh/profiles/<profile>/cordis.patch.yml`、`compatibility.json`、`~/.dsh/cordis.patch.yml`、`~/.dsh/AGENTS.md` | `profile/`、`home/` |
+| API Key | `~/.dsh/.credentials.yaml` 的 `refs`、`~/.dsh/.env` | `secrets/secrets.enc`（加密） |
+| 技能 | `~/.dsh/skills/<名字>/`，其他应用链接进来的不算 | `home/skills/` |
+| 插件 | 见下 | `plugins/plugins.json`，必要时 `plugins/local/` |
 
-Plugins installed from a local folder (`link:`, `file:`) are not synced; install them on each computer yourself. Sessions, attachments, caches and sign-in records are not synced. `MAGPIE_GATEWAY_KEY` is left out because Magpie writes it on each computer. Without a sync passphrase, API keys stay on this computer.
+插件按来源处理：
 
-Paths under your home folder are stored as `{{DSH_SYNC_HOME}}` in configuration files, so another user name still works.
+- 从 npm 或 Git 仓库安装的插件、打开的官方可选插件：记下安装方式，别的电脑原样安装。
+- 从本地文件夹安装、并且文件夹有 Git 远程的插件：只记录远程地址、分支和提交，**不上传代码**。别的电脑把它克隆到同一位置再安装。有没推送的提交或未提交的改动时，同步结果会提醒你，因为别的电脑拿不到。
+- 从本地文件夹安装、但没有 Git 远程的插件：上传源码（遵守 `.gitignore`，跳过 `node_modules`），别的电脑写回原位置再安装。
 
-## GitHub sync
+不同步：会话记录、附件、缓存、登录状态。`MAGPIE_GATEWAY_KEY` 默认不同步，因为 Magpie 会在每台电脑上自己写入。没有设置同步口令时，API Key 只留在本机。配置文件里的用户目录存成 `{{DSH_SYNC_HOME}}`，换了用户名也能用。
 
-**Sync now**, **Preview sync** (a dialog listing what would be uploaded, downloaded, deleted or needs a choice), **Automatic sync** every 3, 15 or 30 minutes or 1 hour, **This computer** two-way or upload only, and **Restore from GitHub**.
+## 使用
 
-Each computer remembers the hashes of every item at its last sync. An item changed only here is uploaded; one changed only on GitHub is downloaded; one changed on both sides waits for **Keep all from this computer** or **Use all from GitHub**. All uploads of one sync are one commit. When a new computer connects to a repository that already holds a backup, automatic sync waits until you choose **Restore from GitHub** or **Merge**; a merge keeps the plugins of both computers.
+1. 在 GitHub 新建一个私有仓库，比如 `dsh-backup`，再建一个只授权这个仓库、权限为 Contents 读写的 [Fine-grained token](https://github.com/settings/personal-access-tokens/new)。想让插件自动建库，就授权 All repositories 并加 Administration 读写。
+2. 打开 **设置 › 同步与备份**，点“连接 GitHub”，填令牌、仓库和同步口令。
+3. 新电脑：装好 DeepSeek Harness 和本插件，连接同一个仓库、输入同一个口令。插件发现仓库里已有备份时会暂停自动同步，等你选“从 GitHub 恢复”或“合并”。
 
-## Local backups
+## 加密
 
-- **Export** writes the chosen categories to one `.dshbackup` file. With API keys included, the whole file is encrypted with the sync passphrase; without them it is gzip-compressed JSON.
-- **Import** reads such a file, shows what it holds and lets you choose categories. Settings and skills are replaced with the backup's versions; plugins and API keys are only added.
-- **Automatic backup** (every hour, 6 hours, day or week), **Keep** (3, 7, 14 or 30 backups) and **Backup folder** (`~/.dsh/storages/github-sync/backups` by default).
-- **Versions** lists the backups; any one can be restored by category.
+API Key 用 AES-256-GCM 加密，密钥由同步口令经 scrypt（N=32768, r=8, p=1）加随机盐派生。仓库的 `dsh-sync.json` 只存盐和校验值，用来识别口令输错；每个 Key 另存一个 HMAC，两台电脑不用解密就能判断哪个 Key 变了。口令不会上传。在“高级 › 同步口令”里更换口令时，GitHub 上的 Key 会用新口令重新加密，其他电脑需要改用新口令。
 
-A sync, restore or import that changes this computer first writes a backup of everything, listed in **Versions** as made before a sync or an import.
+## Agent 工具
 
-## Encryption
+会话里可以让 Agent 调用 `github_sync`：`status`（状态）、`preview`（预览）、`sync`（同步）、`backup`（本机备份）。恢复、合并、导入和处理冲突只能在设置页里操作。
 
-Secrets are encrypted with AES-256-GCM. The key comes from your sync passphrase through scrypt (N=32768, r=8, p=1) with a random salt. In the repository the salt sits in `dsh-sync.json` with an HMAC that tells a wrong passphrase apart, and one HMAC per secret so two computers can tell which secret changed without decrypting. The passphrase is never uploaded.
+## 开发
 
-## New computer
+页面由 `client/*.js` 拼成，改完运行 `./build.sh`。测试不联网，用假的 GitHub 和临时目录：
 
-1. Install DeepSeek Harness and this plugin (**Plugins › Add plugin**).
-2. In **Settings › Sync & backup**, connect the same repository with the same passphrase.
-3. Choose **Restore from GitHub**. Plugins from npm and Git repositories are installed again, and official optional plugins are turned on.
+```sh
+node test/sync.test.mjs && node test/v2.test.mjs && node test/diff.test.mjs \
+  && node test/local-plugins.test.mjs && node test/passphrase.test.mjs
+node test/render.cjs zh   # 把页面各状态渲染成文字检查
+```
 
-## Agent tool
+---
 
-`github_sync` with `action` `status`, `preview`, `sync` or `backup`.
+<a id="english"></a>
 
-## Development
+## English
 
-The page is built from `client/*.js`: run `./build.sh` after editing them. Tests run without a network: `node test/sync.test.mjs`, `node test/v2.test.mjs`, and `node test/render.cjs zh` to render the page as text.
+Sync DeepSeek Harness settings across computers through your own private GitHub repository, and keep local backups, export and import.
+
+- **GitHub sync**: Sync now, preview differences, automatic sync (off, 5 min, 15 min, 1 hour), two-way or upload only, restore from GitHub. Local changes upload within about a minute.
+- **Per-category switches**: settings and models, API keys, skills, plugins, each listing what this computer holds.
+- **Preview** shows line differences of configuration files, plugin installs, removals and version changes, and API key changes without values.
+- **Local backups**: hourly, daily or weekly (skipped when nothing changed), keep 10, 30 or 100, restore any version by category, export and import `.dshbackup` files. Every sync, restore or import that changes this computer backs it up first.
+
+Plugins installed from npm or a Git repository and official optional bundles are installed the same way elsewhere. A plugin installed from a local folder that has a Git remote syncs as a link (remote, branch, commit) and is cloned on the other computer; its code is not uploaded, and unpushed commits or uncommitted changes are reported. Only a local plugin without a remote has its source uploaded.
+
+API keys are encrypted with AES-256-GCM using a key derived from your sync passphrase with scrypt; the passphrase is never uploaded. Agents can call `github_sync` with `status`, `preview`, `sync` or `backup`.
