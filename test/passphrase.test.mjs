@@ -31,10 +31,22 @@ try {
   await B.engine.connect({ token: 't', passphrase: 'new-passphrase' })
   await B.engine.run('restore')
   assert.match(await B.read('.credentials.yaml'), /K: v1/)
-  // Not connected and no passphrase yet: setting one needs no current passphrase
+  // Not connected and no passphrase yet: setting one needs no current passphrase, but 8 characters
   const C = await machine(T, 'C', {})
+  await assert.rejects(C.engine.changePassphrase({ current: '', next: 'short' }), e => e.code === 'short-passphrase')
   assert.deepEqual(await C.engine.changePassphrase({ current: '', next: 'first-passphrase' }), { ok: true, rewrapped: false })
   assert.equal((await C.store.secrets()).passphrase, 'first-passphrase')
+  // Connected without a passphrase to a backup that has one: entering it must match, nothing is re-encrypted
+  const D = await machine(T, 'D', {})
+  await D.store.saveSecrets({ token: 't', passphrase: '' }); await D.store.updateSettings({ repo: { owner: 'tester', name: 'dsh-backup', branch: 'main' } })
+  const head = gh.read('secrets/secrets.enc')
+  await assert.rejects(D.engine.changePassphrase({ current: '', next: 'old-passphrase' }), e => e.code === 'wrong-passphrase')
+  assert.deepEqual(await D.engine.changePassphrase({ current: '', next: 'new-passphrase' }), { ok: true, rewrapped: false, matched: true })
+  assert.equal(gh.read('secrets/secrets.enc'), head, 'matching does not re-encrypt')
+  // The connect form follows the same rule: a short new passphrase is refused on an empty repository
+  fakeGitHub()
+  const E = await machine(T, 'E', {})
+  await assert.rejects(E.engine.connect({ token: 't', passphrase: 'short' }), e => e.code === 'short-passphrase')
   console.log('PASSPHRASE OK')
 } finally {
   await rm(T, { recursive: true, force: true })

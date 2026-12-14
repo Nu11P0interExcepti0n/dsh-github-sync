@@ -12,6 +12,9 @@ import { parseRepo, repoKey } from './store.js'
 
 export { SyncError }
 
+/** Shortest new sync passphrase; one that matches an existing backup is accepted as it is. */
+export const MIN_PASSPHRASE = 8
+
 /** Hash of a backup body's content; equal bodies give equal hashes. Kept only in local state. */
 function contentHash(body) {
   return createHash('sha256').update(stableJson(body)).digest('hex')
@@ -145,6 +148,10 @@ export class SyncEngine {
     if (phrase === '' && remoteHasSecrets) {
       throw new SyncError('need-passphrase', 'This backup holds encrypted API keys; enter its sync passphrase.')
     }
+    // The same rule everywhere: a new passphrase has at least 8 characters; one matching an existing backup needs no rule.
+    if (phrase !== '' && !remote.manifest?.crypto && phrase.length < MIN_PASSPHRASE) {
+      throw new SyncError('short-passphrase', 'Use at least 8 characters.')
+    }
     if (phrase !== '') await this.checkPassphrase(phrase, remote.manifest)
     const before = await this.store.settings()
     const state = await this.store.state()
@@ -210,16 +217,33 @@ export class SyncEngine {
   }
 
   /**
-   * Change the sync passphrase. API keys on GitHub are re-encrypted with a new salt, which
-   * needs the current passphrase; other computers then need the new one.
+   * Set or change the sync passphrase.
+   * - No passphrase here yet, and the backup on GitHub already has one: it must match that one.
+   * - No passphrase anywhere: it becomes the passphrase (at least 8 characters).
+   * - Changing it: needs the current one; API keys on GitHub are re-encrypted with a new salt,
+   *   and other computers then need the new one.
    */
   async changePassphrase({ current, next }) {
-    if (typeof next !== 'string' || next.length < 8) throw new SyncError('short-passphrase', 'Use at least 8 characters.')
+    if (typeof next !== 'string' || next === '') throw new SyncError('short-passphrase', 'Use at least 8 characters.')
     const settings = await this.store.settings()
     const secrets = await this.store.secrets()
     const saved = typeof secrets.passphrase === 'string' ? secrets.passphrase : ''
-    if (saved !== '' && current !== saved) throw new SyncError('wrong-passphrase', 'The current passphrase is not correct.')
     const connected = settings.repo !== null && typeof secrets.token === 'string' && secrets.token !== ''
+    if (saved === '') {
+      if (connected) {
+        const remote = await this.readRemote(this.client(secrets.token), settings.repo)
+        if (remote.manifest?.crypto) {
+          await this.checkPassphrase(next, remote.manifest)
+          await this.store.saveSecrets({ passphrase: next })
+          return { ok: true, rewrapped: false, matched: true }
+        }
+      }
+      if (next.length < MIN_PASSPHRASE) throw new SyncError('short-passphrase', 'Use at least 8 characters.')
+      await this.store.saveSecrets({ passphrase: next })
+      return { ok: true, rewrapped: false }
+    }
+    if (current !== saved) throw new SyncError('wrong-passphrase', 'The current passphrase is not correct.')
+    if (next.length < MIN_PASSPHRASE) throw new SyncError('short-passphrase', 'Use at least 8 characters.')
     let rewrapped = false
     if (connected) {
       if (this.current !== undefined) throw new SyncError('busy', 'A sync is already running.')

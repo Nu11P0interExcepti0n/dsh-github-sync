@@ -2,7 +2,8 @@
  * Host half of GitHub sync. Routes (inside Connection's authentication fence):
  *   GET  status                     connection, settings, last result, conflicts, local backups
  *   POST connect      {token?, repo?, passphrase?}
- *   POST settings     {interval?, mode?, categories?, backupKeep?, backupDir?, passphrase?}
+ *   POST settings     {interval?, mode?, categories?, backupKeep?, backupDir?}
+ *   POST passphrase   {current?, next}       set, match or change the sync passphrase
  *   POST preview                    plan only; waits for the result
  *   POST sync | merge | restore     started in the background; poll status
  *   POST resolve      {choice}      'local' | 'remote' for every pending conflict
@@ -171,16 +172,7 @@ export function apply(ctx, config = {}) {
         if (body.categories === null || typeof body.categories !== 'object') throw new SyncError('bad-categories', 'Choose what to sync.')
         patch.categories = body.categories
       }
-      if (typeof body.passphrase === 'string' && body.passphrase !== '') {
-        const current = await ready
-        const secrets = await store.secrets()
-        const settings = await store.settings()
-        if (typeof secrets.token === 'string' && secrets.token !== '' && settings.repo !== null) {
-          const remote = await current.readRemote(current.client(secrets.token), settings.repo)
-          await current.checkPassphrase(body.passphrase, remote.manifest)
-        }
-        await store.saveSecrets({ passphrase: body.passphrase })
-      }
+      // The passphrase is set or changed through the passphrase route, which applies one rule.
       await store.updateSettings(patch)
       return status()
     }],

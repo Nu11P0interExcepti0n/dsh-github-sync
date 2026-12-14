@@ -86,14 +86,6 @@ function Modal({ title, onClose, footer, children, wide, size }) {
       h('div', { className: 'dgs-modal-footer' }, footer))), document.body)
 }
 
-/** Grouped item list of a sync plan or an archive's contents. */
-function ItemGroups({ t, groups }) {
-  const sections = groups.filter(([, items]) => Array.isArray(items) && items.length > 0)
-  return h('div', { className: 'dgs-groups' }, sections.map(([label, items]) => h('div', { key: label, className: 'dgs-group-block' },
-    h('div', { className: 'dgs-group' }, label),
-    h('ul', { className: 'dgs-list' }, items.map(item => h('li', { key: `${item.kind}:${item.name}` }, itemText(t, item)))))))
-}
-
 /** Checkboxes for the four categories; `available` limits the choice to what a backup holds. */
 function CategoryPicker({ t, value, onChange, available, notes = {} }) {
   return h('div', { className: 'dgs-checks', role: 'group' }, CATEGORY_IDS.map((id) => {

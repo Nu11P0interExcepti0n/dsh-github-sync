@@ -15,7 +15,7 @@ try {
   // A symlinked skill (managed by another app) is never synced
   await mkdir(join(T, 'elsewhere', 'linked'), { recursive: true }); await writeFile(join(T, 'elsewhere', 'linked', 'SKILL.md'), 'x')
   await symlink(join(T, 'elsewhere', 'linked'), join(A.home, 'skills', 'linked'))
-  await A.engine.connect({ token: 't', passphrase: 'pw' })
+  await A.engine.connect({ token: 't', passphrase: 'pass-word' })
   const first = await A.engine.run('sync'); assert.equal(first.ok, true)
   const files = gh.files()
   assert.ok(!files.some(f => f.startsWith('plugins/local/')), 'no local plugin sources: ' + files.join(' '))
@@ -36,7 +36,7 @@ try {
   // Machine B restores only settings and plugins: no secrets, no skills
   const B = await machine(T, 'B', { deps: { 'b-only': '^2.0.0' }, bundles: ['base', 'b-only'] })
   await B.engine.store.updateSettings({ categories: { secrets: false, skills: false } })
-  await B.engine.connect({ token: 't', passphrase: 'pw' })
+  await B.engine.connect({ token: 't', passphrase: 'pass-word' })
   const r = await B.engine.run('restore')
   assert.deepEqual(r.warnings, [], JSON.stringify(r.warnings))
   assert.equal(await B.read('profiles/desktop/cordis.patch.yml'), 'fontSize: 16\n')
@@ -50,7 +50,7 @@ try {
 
   // Restore a local version: brings back the plugin B had before (additive) and its old patch
   const doc = readHeader(await B.engine.localBackups(await B.store.settings()).read(versions[0].name))
-  const body = await openArchive(doc, 'pw')
+  const body = await openArchive(doc, 'pass-word')
   assert.deepEqual(Object.keys(body.plugins.dependencies), ['b-only'])
   assert.equal(Buffer.from(body.files['profile/cordis.patch.yml'].data, 'base64').toString(), '[]\n')
   B.log.length = 0
@@ -64,18 +64,18 @@ try {
   const envA = A.engine.env(await A.store.settings(), { settings: true, secrets: true, skills: true, plugins: false })
   const bodyA = await snapshotBody(envA)
   assert.equal(bodyA.secrets['credentials/DEEPSEEK_API_KEY'], 'sk-1'); assert.equal(bodyA.secrets['credentials/MAGPIE_GATEWAY_KEY'], undefined)
-  const enc = await packArchive(bodyA, 'pw'); const plain = await packArchive(bodyA, undefined)
+  const enc = await packArchive(bodyA, 'pass-word'); const plain = await packArchive(bodyA, undefined)
   assert.ok(!enc.includes(Buffer.from('sk-1')) && !plain.includes(Buffer.from('sk-1')))
   const hdr = readHeader(enc); assert.equal(hdr.encrypted, true)
   await assert.rejects(openArchive(hdr, 'nope'), e => e.code === 'wrong-passphrase')
   await assert.rejects(openArchive(hdr, ''), e => e.code === 'archive-passphrase')
   const plainBody = await openArchive(readHeader(plain)); assert.deepEqual(plainBody.secrets, {}); assert.ok(!plainBody.categories.includes('secrets'))
-  const d = describeArchive(hdr, await openArchive(hdr, 'pw')); assert.ok(d.items.some(i => i.kind === 'api-key'))
+  const d = describeArchive(hdr, await openArchive(hdr, 'pass-word')); assert.ok(d.items.some(i => i.kind === 'api-key'))
   await assert.rejects(Promise.resolve().then(() => readHeader(Buffer.from('not a backup'))), e => e.code === 'bad-archive')
 
   // Import A's export on a third machine: secrets and skills arrive, nothing removed
   const C = await machine(T, 'C', { creds: { OTHER: 'keep' } })
-  await C.engine.run('apply-archive', { body: await openArchive(hdr, 'pw'), categories: { settings: true, secrets: true, skills: true, plugins: false }, label: 'file' })
+  await C.engine.run('apply-archive', { body: await openArchive(hdr, 'pass-word'), categories: { settings: true, secrets: true, skills: true, plugins: false }, label: 'file' })
   const credC = await C.read('.credentials.yaml'); assert.match(credC, /DEEPSEEK_API_KEY: sk-1/); assert.match(credC, /OTHER: keep/)
   assert.equal(await C.read('skills/mine/SKILL.md'), '# changed\n'); assert.equal(await C.read('AGENTS.md'), 'A rules\n')
 

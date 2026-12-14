@@ -152,7 +152,7 @@ function PassphraseRow({ t, status, disabled, open, setOpen }) {
   const close = () => { setOpen(false); setCurrent(''); setFirst(''); setSecond(''); setError(null) }
   const submit = async (event) => {
     event.preventDefault()
-    if (first.length < 8) { setError({ code: 'local', message: t('passShort') }); return }
+    // The length rule is the Host's: a passphrase matching an existing backup is accepted whatever its length.
     if (first !== second) { setError({ code: 'local', message: t('passMismatch') }); return }
     setSaving(true)
     setError(null)
@@ -160,7 +160,7 @@ function PassphraseRow({ t, status, disabled, open, setOpen }) {
       const result = await api('passphrase', { current, next: first })
       statusStore.set(result.status)
       close()
-      setSaved(result.rewrapped ? t('passChanged') : t('passStored'))
+      setSaved(result.rewrapped ? t('passChanged') : result.matched ? t('passMatched') : t('passStored'))
     } catch (caught) {
       setError(caught)
     } finally {
