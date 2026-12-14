@@ -1,11 +1,13 @@
 // Fragment of client.js: Host requests and a shared, polled status store.
 const ROUTE = 'api/github-sync'
+/** Routes the Host registers for GET; every other route is POST. test/routes.test.mjs checks this against index.js. */
+const GET_ROUTES = new Set(['status', 'inventory'])
 
 async function api(name, body) {
   let response
   try {
     response = await fetch(`${ROUTE}/${name}`, {
-      method: name === 'status' ? 'GET' : 'POST',
+      method: GET_ROUTES.has(name) ? 'GET' : 'POST',
       headers: body === undefined ? undefined : { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: 'no-store',
@@ -112,7 +114,7 @@ const inventoryStore = {
     if (this.inflight !== undefined) return this.inflight
     this.inflight = api('inventory')
       .then((value) => { this.snapshot = value; for (const fn of [...this.listeners]) fn() })
-      .catch(() => {})
+      .catch((error) => { this.snapshot = { error }; for (const fn of [...this.listeners]) fn() })
       .finally(() => { this.inflight = undefined })
     return this.inflight
   },

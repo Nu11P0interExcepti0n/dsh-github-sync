@@ -54,8 +54,12 @@
   document.documentElement.setAttribute('data-platform', 'darwin')
   if (scenario.height) document.querySelector('.panel').style.setProperty('--panel-height', `${scenario.height}px`)
 
+  // Methods as index.js registers them; test/routes.test.mjs keeps this list in step.
+  const HOST_METHODS = { status: 'GET', inventory: 'GET', export: 'GET' }
   window.fetch = async (url, init = {}) => {
     const name = String(url).replace(/^api\/github-sync\//, '').split('?')[0]
+    const method = (init.method ?? 'GET').toUpperCase()
+    if (method !== (HOST_METHODS[name] ?? 'POST')) return new Response(JSON.stringify({ error: { code: 'method', message: `${method} ${name}` } }), { status: 405 })
     const body = scenario.routes[name] ?? scenario.routes['*']
     const value = typeof body === 'function' ? body(init) : body
     return new Response(JSON.stringify(value ?? {}), { status: 200, headers: { 'content-type': 'application/json' } })

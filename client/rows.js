@@ -119,6 +119,7 @@ function Chips({ t, items, max = 6 }) {
 /** What one category holds on this computer, as chips, and a line about what is left out. */
 function categoryContents(t, id, inv) {
   if (inv === null) return null
+  if (inv.error !== undefined) return { chips: [], failed: true }
   if (id === 'settings') {
     return { chips: inv.settings.map(kind => ({ label: t(`kind.${kind}`, { name: '' }) })) }
   }
@@ -164,9 +165,12 @@ function CategoryRow({ t, id, on, onChange, disabled, inv, status, onSetPass }) 
     h('div', { className: 'dgs-text' },
       h('div', { className: 'dgs-title' }, t(`category.${id}`)),
       h('div', { className: 'dgs-desc' }, desc),
-      contents !== null && (contents.chips.length > 0
-        ? h(Chips, { t, items: contents.chips })
-        : h('div', { className: 'dgs-detail' }, t('inv.none'))),
+      contents !== null && (contents.failed
+        ? h('div', { className: 'dgs-desc', 'data-error': '' }, t('inv.failed'))
+        : contents.chips.length > 0
+          ? h(Chips, { t, items: contents.chips })
+          // With nothing to list, the note (if any) already says so.
+          : !contents.note && h('div', { className: 'dgs-detail' }, t('inv.none'))),
       contents?.note && h('div', { className: 'dgs-desc' }, contents.note)),
     h('div', { className: 'dgs-actions' }, control))
 }

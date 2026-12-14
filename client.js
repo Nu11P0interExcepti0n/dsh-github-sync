@@ -56,6 +56,7 @@ window.__ModuleLoader__.load({
           localGit: '{name}：链接到 {repo}',
           localFiles: '{name}：没有 Git 远程，同步源码',
           sourceShort: '源码',
+          failed: '读取本机内容失败，稍后会自动重试',
           keyLeftTitle: '各电脑自带，不同步',
         },
         localNote: '不需要 GitHub',
@@ -298,6 +299,7 @@ window.__ModuleLoader__.load({
           localGit: '{name}: linked to {repo}',
           localFiles: '{name}: no Git remote, source is synced',
           sourceShort: 'source',
+          failed: 'Could not read what this computer holds; it is retried shortly',
           keyLeftTitle: 'Each computer has its own; not synced',
         },
         localNote: 'No GitHub needed',
@@ -772,12 +774,14 @@ window.__ModuleLoader__.load({
 
     // Fragment of client.js: Host requests and a shared, polled status store.
     const ROUTE = 'api/github-sync'
+    /** Routes the Host registers for GET; every other route is POST. test/routes.test.mjs checks this against index.js. */
+    const GET_ROUTES = new Set(['status', 'inventory'])
     
     async function api(name, body) {
       let response
       try {
         response = await fetch(`${ROUTE}/${name}`, {
-          method: name === 'status' ? 'GET' : 'POST',
+          method: GET_ROUTES.has(name) ? 'GET' : 'POST',
           headers: body === undefined ? undefined : { 'content-type': 'application/json' },
           body: body === undefined ? undefined : JSON.stringify(body),
           cache: 'no-store',
@@ -884,7 +888,7 @@ window.__ModuleLoader__.load({
         if (this.inflight !== undefined) return this.inflight
         this.inflight = api('inventory')
           .then((value) => { this.snapshot = value; for (const fn of [...this.listeners]) fn() })
-          .catch(() => {})
+          .catch((error) => { this.snapshot = { error }; for (const fn of [...this.listeners]) fn() })
           .finally(() => { this.inflight = undefined })
         return this.inflight
       },
@@ -1571,6 +1575,7 @@ window.__ModuleLoader__.load({
     /** What one category holds on this computer, as chips, and a line about what is left out. */
     function categoryContents(t, id, inv) {
       if (inv === null) return null
+      if (inv.error !== undefined) return { chips: [], failed: true }
       if (id === 'settings') {
         return { chips: inv.settings.map(kind => ({ label: t(`kind.${kind}`, { name: '' }) })) }
       }
@@ -1616,9 +1621,12 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dgs-text' },
           h('div', { className: 'dgs-title' }, t(`category.${id}`)),
           h('div', { className: 'dgs-desc' }, desc),
-          contents !== null && (contents.chips.length > 0
-            ? h(Chips, { t, items: contents.chips })
-            : h('div', { className: 'dgs-detail' }, t('inv.none'))),
+          contents !== null && (contents.failed
+            ? h('div', { className: 'dgs-desc', 'data-error': '' }, t('inv.failed'))
+            : contents.chips.length > 0
+              ? h(Chips, { t, items: contents.chips })
+              // With nothing to list, the note (if any) already says so.
+              : !contents.note && h('div', { className: 'dgs-detail' }, t('inv.none'))),
           contents?.note && h('div', { className: 'dgs-desc' }, contents.note)),
         h('div', { className: 'dgs-actions' }, control))
     }

@@ -59,7 +59,9 @@ export async function inventory(env, bundles) {
     plugins.push({ name, title: titleOf(byName.get(name), name), enabled: selected.has(name) })
   }
   // Local-folder plugins: synced as a link when the folder has a Git remote, else with their source.
-  const localPluginsHere = (await localPlugins(manifest, env.profileDir, env.selfName, env.selfDir)).map(plugin => ({
+  // This plugin itself is not synced (another computer installs it before it can sync), so it is not listed.
+  const localPluginsHere = (await localPlugins(manifest, env.profileDir, env.selfName, env.selfDir))
+    .filter(plugin => !plugin.self && plugin.name !== env.selfName).map(plugin => ({
     name: plugin.name,
     title: titleOf(byName.get(plugin.name), plugin.name),
     enabled: plugin.enabled,
