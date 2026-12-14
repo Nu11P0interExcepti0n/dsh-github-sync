@@ -40,9 +40,14 @@ function Segmented({ label, value, options, onChange, disabled }) {
     }, option.label)))
 }
 
-const LinkButton = React.forwardRef(function LinkButton({ children, onClick, disabled, danger, busy, expanded }, ref) {
+/**
+ * A secondary button in the host's variants: 'outline' (default) for an action on a row, the way
+ * DSH's Button outline/sm looks; 'ghost' for a choice that only dismisses (Cancel, Close, OK, Later).
+ * The one main action of a view is a primary `.dgs-btn`.
+ */
+const LinkButton = React.forwardRef(function LinkButton({ children, onClick, disabled, danger, busy, expanded, variant = 'outline' }, ref) {
   return h('button', {
-    ref, type: 'button', className: 'dgs-link', onClick, disabled, 'data-danger': danger ? '' : undefined,
+    ref, type: 'button', className: variant === 'ghost' ? 'dgs-link' : 'dgs-obtn', onClick, disabled, 'data-danger': danger ? '' : undefined,
     'aria-busy': busy || undefined, 'aria-expanded': expanded,
   }, busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), children)
 })
@@ -149,7 +154,7 @@ function ConnectForm({ t, status, onDone, onCancel }) {
   })),
   error !== null && h('div', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error)),
   h('div', { className: 'dgs-form-actions' },
-    h('button', { type: 'button', className: 'dgs-link', onClick: onCancel, disabled: busy }, t('cancel')),
+    h('button', { type: 'button', className: 'dgs-obtn', onClick: onCancel, disabled: busy }, t('cancel')),
     h('button', { type: 'submit', className: 'dgs-btn', disabled: busy || (!connected && token.trim() === '') },
       busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), busy ? t('saving') : t('save'))))
 }

@@ -10,12 +10,21 @@ const CSS = `
 .dgs-desc{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
 .dgs-desc[data-error]{color:var(--dsw-alias-state-error-primary)}
 .dgs-desc[data-ok]{color:var(--dsw-alias-label-secondary)}
-.dgs-actions{display:flex;flex:none;align-items:center;gap:4px}
-.dgs-link{flex:none;height:30px;padding:0 10px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;cursor:pointer;white-space:nowrap}
+.dgs-actions{display:flex;flex:none;align-items:center;gap:8px}
+.dgs-link{flex:none;height:28px;padding:0 10px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;cursor:pointer;white-space:nowrap}
 .dgs-link:disabled{color:var(--dsw-alias-label-tertiary);cursor:default}
 .dgs-link[data-danger]{color:var(--dsw-alias-state-error-primary)}
 @media (hover:hover){.dgs-link:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
-.dgs-btn{flex:none;height:32px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-foreground,#fff);font:inherit;font-size:14px;line-height:22px;cursor:pointer;white-space:nowrap}
+.dgs-obtn{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;height:28px;padding:0 12px;border:.5px solid transparent;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1,transparent);box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsw-alias-border-l3,var(--dsw-alias-border-l2));color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;cursor:pointer;white-space:nowrap}
+.dgs-obtn:disabled{opacity:.4;cursor:not-allowed}
+.dgs-obtn[data-danger]{color:var(--dsw-alias-state-error-primary)}
+.dgs-obtn[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover))}
+@media (hover:hover){.dgs-obtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.dgs-obtn[data-danger]:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent)}}
+.dgs-obtn:active:not(:disabled){background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover))}
+.dgs-obtn .dgs-spin{margin-right:2px}
+.dgs-obtn-md{height:32px;padding:0 14px;font-size:14px;line-height:22px;border-radius:var(--dsw-radius-md)}
+.dgs-modal-footer > .dgs-link:first-child{margin-right:auto}
+.dgs-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-foreground,#fff);font:inherit;font-size:14px;line-height:22px;cursor:pointer;white-space:nowrap}
 .dgs-btn:disabled{opacity:.5;cursor:default}
 @media (hover:hover){.dgs-btn:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover,var(--dsw-alias-brand-primary))}}
 .dgs-seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;flex:none;gap:2px;padding:4px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover)}
@@ -23,13 +32,13 @@ const CSS = `
 .dgs-seg button[aria-pressed=true]{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-soft,0 0 0 .5px var(--dsw-alias-border-l2))}
 .dgs-seg button:disabled{cursor:default;opacity:.5}
 @media (hover:hover){.dgs-seg button:hover:not(:disabled):not([aria-pressed=true]){color:var(--dsw-alias-label-primary)}}
-.dgs-link:focus-visible,.dgs-btn:focus-visible,.dgs-seg button:focus-visible,.dgs-input:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));outline-offset:2px}
+.dgs-obtn:focus-visible,.dgs-link:focus-visible,.dgs-btn:focus-visible,.dgs-seg button:focus-visible,.dgs-input:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));outline-offset:2px}
 .dgs-panel{display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform)}
 .dgs-field{display:flex;flex-direction:column;gap:6px}
 .dgs-label{font-size:13px;font-weight:500;line-height:20px}
 .dgs-input{box-sizing:border-box;width:100%;height:34px;padding:0 12px;border:.5px solid var(--dsw-alias-border-l4,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font:inherit;font-size:13px}
 .dgs-input::placeholder{color:var(--dsw-alias-label-tertiary)}
-.dgs-form-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.dgs-form-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
 .dgs-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:20px}
 .dgs-list li::before{content:'·';margin-right:6px;color:var(--dsw-alias-label-tertiary)}
 .dgs-group{font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary);margin-top:6px}

@@ -1,7 +1,7 @@
 // Fragment of client.js: preview, export, import and version dialogs.
 
 function closeButton(t, onClose, label) {
-  return h('button', { type: 'button', className: 'dgs-link', onClick: onClose, 'data-autofocus': '' }, label ?? t('close'))
+  return h('button', { type: 'button', className: 'dgs-obtn dgs-obtn-md', onClick: onClose, 'data-autofocus': '' }, label ?? t('close'))
 }
 
 /**
@@ -131,7 +131,7 @@ function ApplyBackupDialog({ t, source, onClose }) {
   const canApply = info !== null && !info.needsPassphrase && choice !== null && CATEGORY_IDS.some(id => choice[id])
   const footer = [
     // While it runs, Cancel cannot drop a result the user would then never see.
-    h('button', { key: 'cancel', type: 'button', className: 'dgs-link', onClick: () => onClose(null), disabled: busy, 'data-autofocus': '' }, t('cancel')),
+    h('button', { key: 'cancel', type: 'button', className: 'dgs-obtn dgs-obtn-md', onClick: () => onClose(null), disabled: busy, 'data-autofocus': '' }, t('cancel')),
     info?.needsPassphrase
       ? h('button', { key: 'unlock', type: 'button', className: 'dgs-btn', disabled: passphrase === '', onClick: () => describe(passphrase) }, t('unlock'))
       : h('button', { key: 'apply', type: 'button', className: 'dgs-btn', disabled: !canApply || busy, onClick: apply },

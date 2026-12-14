@@ -217,7 +217,7 @@ function PassphraseRow({ t, status, disabled, open, setOpen }) {
       field(ids.second, t('passConfirm'), second, setSecond, false),
       error !== null && h('div', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, error.code === 'local' ? error.message : errorText(t, error)),
       h('div', { className: 'dgs-form-actions' },
-        h('button', { type: 'button', className: 'dgs-link', onClick: close, disabled: saving }, t('cancel')),
+        h('button', { type: 'button', className: 'dgs-obtn', onClick: close, disabled: saving }, t('cancel')),
         h('button', { type: 'submit', className: 'dgs-btn', disabled: saving || first === '' || (changing && current === '') },
           saving && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('confirm')))))
 }
@@ -252,5 +252,5 @@ function VersionsRow({ t, backups, desc, descState, running, onBackup, onRestore
           h('div', { className: 'dgs-desc' }, h('span', { className: 'dgs-reason', 'data-reason': entry.reason }, t(`reason.${entry.reason}`)), ` · ${formatSize(entry.size)}`)),
         h(LinkButton, { onClick: () => onRestore(entry.name) }, t('restoreAction'))))),
       backups.length > shown && h('div', { className: 'dgs-versions-more' },
-        h(LinkButton, { onClick: () => setShown(shown + VERSIONS_PAGE * 3) }, t('versionsMore', { n: Math.min(VERSIONS_PAGE * 3, backups.length - shown), left: backups.length - shown })))))
+        h(LinkButton, { variant: 'ghost', onClick: () => setShown(shown + VERSIONS_PAGE * 3) }, t('versionsMore', { n: Math.min(VERSIONS_PAGE * 3, backups.length - shown), left: backups.length - shown })))))
 }

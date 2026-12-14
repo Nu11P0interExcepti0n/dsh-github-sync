@@ -121,12 +121,12 @@ function PreviewDialog({ t, onClose, onSync, onRestore, onMerge, onResolve, busy
   if (pending) {
     // Before a first sync with a backup made elsewhere, the choices are the card's: Restore or Merge.
     actions = [
-      h(LinkButton, { key: 'merge', disabled: busy, onClick: go(onMerge) }, t('mergeInstead')),
+      h('button', { key: 'merge', type: 'button', className: 'dgs-obtn dgs-obtn-md', disabled: busy, onClick: go(onMerge) }, t('mergeInstead')),
       h('button', { key: 'restore', type: 'button', className: 'dgs-btn', disabled: busy, onClick: go(onRestore) }, t('restoreNow')),
     ]
   } else if (conflicts > 0) {
     actions = [
-      h(LinkButton, { key: 'keep-local', disabled: busy, onClick: go(() => onResolve('local')) }, t('keepLocal')),
+      h('button', { key: 'keep-local', type: 'button', className: 'dgs-obtn dgs-obtn-md', disabled: busy, onClick: go(() => onResolve('local')) }, t('keepLocal')),
       h('button', { key: 'keep-remote', type: 'button', className: 'dgs-btn', disabled: busy, onClick: go(() => onResolve('remote')) }, t('keepRemote')),
     ]
   } else if (details.length > 0) {
@@ -134,8 +134,8 @@ function PreviewDialog({ t, onClose, onSync, onRestore, onMerge, onResolve, busy
   }
   const footer = [
     plan?.secretsSkipped && h('span', { key: 'skip', className: 'dgs-desc dgs-footer-note' }, t('secretsSkipped')),
-    (plan !== null || error !== null) && h(LinkButton, { key: 'again', onClick: load }, error !== null ? t('retry') : t('previewAgain')),
-    h('button', { key: 'close', type: 'button', className: 'dgs-link', onClick: onClose, 'data-autofocus': '' }, t('close')),
+    (plan !== null || error !== null) && h(LinkButton, { key: 'again', variant: 'ghost', onClick: load }, error !== null ? t('retry') : t('previewAgain')),
+    h('button', { key: 'close', type: 'button', className: 'dgs-obtn dgs-obtn-md', onClick: onClose, 'data-autofocus': '' }, t('close')),
     ...actions,
   ]
   return h(Modal, { title: plan?.firstSync && plan.remoteHasData ? t('previewTitleFirst') : t('previewTitle'), onClose, footer, size: 'large' }, body)

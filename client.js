@@ -511,12 +511,21 @@ window.__ModuleLoader__.load({
     .dgs-desc{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
     .dgs-desc[data-error]{color:var(--dsw-alias-state-error-primary)}
     .dgs-desc[data-ok]{color:var(--dsw-alias-label-secondary)}
-    .dgs-actions{display:flex;flex:none;align-items:center;gap:4px}
-    .dgs-link{flex:none;height:30px;padding:0 10px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;cursor:pointer;white-space:nowrap}
+    .dgs-actions{display:flex;flex:none;align-items:center;gap:8px}
+    .dgs-link{flex:none;height:28px;padding:0 10px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;cursor:pointer;white-space:nowrap}
     .dgs-link:disabled{color:var(--dsw-alias-label-tertiary);cursor:default}
     .dgs-link[data-danger]{color:var(--dsw-alias-state-error-primary)}
     @media (hover:hover){.dgs-link:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
-    .dgs-btn{flex:none;height:32px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-foreground,#fff);font:inherit;font-size:14px;line-height:22px;cursor:pointer;white-space:nowrap}
+    .dgs-obtn{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;height:28px;padding:0 12px;border:.5px solid transparent;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1,transparent);box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsw-alias-border-l3,var(--dsw-alias-border-l2));color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;cursor:pointer;white-space:nowrap}
+    .dgs-obtn:disabled{opacity:.4;cursor:not-allowed}
+    .dgs-obtn[data-danger]{color:var(--dsw-alias-state-error-primary)}
+    .dgs-obtn[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover))}
+    @media (hover:hover){.dgs-obtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}.dgs-obtn[data-danger]:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent)}}
+    .dgs-obtn:active:not(:disabled){background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover))}
+    .dgs-obtn .dgs-spin{margin-right:2px}
+    .dgs-obtn-md{height:32px;padding:0 14px;font-size:14px;line-height:22px;border-radius:var(--dsw-radius-md)}
+    .dgs-modal-footer > .dgs-link:first-child{margin-right:auto}
+    .dgs-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-foreground,#fff);font:inherit;font-size:14px;line-height:22px;cursor:pointer;white-space:nowrap}
     .dgs-btn:disabled{opacity:.5;cursor:default}
     @media (hover:hover){.dgs-btn:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover,var(--dsw-alias-brand-primary))}}
     .dgs-seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;flex:none;gap:2px;padding:4px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover)}
@@ -524,13 +533,13 @@ window.__ModuleLoader__.load({
     .dgs-seg button[aria-pressed=true]{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-soft,0 0 0 .5px var(--dsw-alias-border-l2))}
     .dgs-seg button:disabled{cursor:default;opacity:.5}
     @media (hover:hover){.dgs-seg button:hover:not(:disabled):not([aria-pressed=true]){color:var(--dsw-alias-label-primary)}}
-    .dgs-link:focus-visible,.dgs-btn:focus-visible,.dgs-seg button:focus-visible,.dgs-input:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));outline-offset:2px}
+    .dgs-obtn:focus-visible,.dgs-link:focus-visible,.dgs-btn:focus-visible,.dgs-seg button:focus-visible,.dgs-input:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));outline-offset:2px}
     .dgs-panel{display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform)}
     .dgs-field{display:flex;flex-direction:column;gap:6px}
     .dgs-label{font-size:13px;font-weight:500;line-height:20px}
     .dgs-input{box-sizing:border-box;width:100%;height:34px;padding:0 12px;border:.5px solid var(--dsw-alias-border-l4,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font:inherit;font-size:13px}
     .dgs-input::placeholder{color:var(--dsw-alias-label-tertiary)}
-    .dgs-form-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+    .dgs-form-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
     .dgs-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:20px}
     .dgs-list li::before{content:'·';margin-right:6px;color:var(--dsw-alias-label-tertiary)}
     .dgs-group{font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary);margin-top:6px}
@@ -1027,9 +1036,14 @@ window.__ModuleLoader__.load({
         }, option.label)))
     }
     
-    const LinkButton = React.forwardRef(function LinkButton({ children, onClick, disabled, danger, busy, expanded }, ref) {
+    /**
+     * A secondary button in the host's variants: 'outline' (default) for an action on a row, the way
+     * DSH's Button outline/sm looks; 'ghost' for a choice that only dismisses (Cancel, Close, OK, Later).
+     * The one main action of a view is a primary `.dgs-btn`.
+     */
+    const LinkButton = React.forwardRef(function LinkButton({ children, onClick, disabled, danger, busy, expanded, variant = 'outline' }, ref) {
       return h('button', {
-        ref, type: 'button', className: 'dgs-link', onClick, disabled, 'data-danger': danger ? '' : undefined,
+        ref, type: 'button', className: variant === 'ghost' ? 'dgs-link' : 'dgs-obtn', onClick, disabled, 'data-danger': danger ? '' : undefined,
         'aria-busy': busy || undefined, 'aria-expanded': expanded,
       }, busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), children)
     })
@@ -1136,7 +1150,7 @@ window.__ModuleLoader__.load({
       })),
       error !== null && h('div', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error)),
       h('div', { className: 'dgs-form-actions' },
-        h('button', { type: 'button', className: 'dgs-link', onClick: onCancel, disabled: busy }, t('cancel')),
+        h('button', { type: 'button', className: 'dgs-obtn', onClick: onCancel, disabled: busy }, t('cancel')),
         h('button', { type: 'submit', className: 'dgs-btn', disabled: busy || (!connected && token.trim() === '') },
           busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), busy ? t('saving') : t('save'))))
     }
@@ -1264,12 +1278,12 @@ window.__ModuleLoader__.load({
       if (pending) {
         // Before a first sync with a backup made elsewhere, the choices are the card's: Restore or Merge.
         actions = [
-          h(LinkButton, { key: 'merge', disabled: busy, onClick: go(onMerge) }, t('mergeInstead')),
+          h('button', { key: 'merge', type: 'button', className: 'dgs-obtn dgs-obtn-md', disabled: busy, onClick: go(onMerge) }, t('mergeInstead')),
           h('button', { key: 'restore', type: 'button', className: 'dgs-btn', disabled: busy, onClick: go(onRestore) }, t('restoreNow')),
         ]
       } else if (conflicts > 0) {
         actions = [
-          h(LinkButton, { key: 'keep-local', disabled: busy, onClick: go(() => onResolve('local')) }, t('keepLocal')),
+          h('button', { key: 'keep-local', type: 'button', className: 'dgs-obtn dgs-obtn-md', disabled: busy, onClick: go(() => onResolve('local')) }, t('keepLocal')),
           h('button', { key: 'keep-remote', type: 'button', className: 'dgs-btn', disabled: busy, onClick: go(() => onResolve('remote')) }, t('keepRemote')),
         ]
       } else if (details.length > 0) {
@@ -1277,8 +1291,8 @@ window.__ModuleLoader__.load({
       }
       const footer = [
         plan?.secretsSkipped && h('span', { key: 'skip', className: 'dgs-desc dgs-footer-note' }, t('secretsSkipped')),
-        (plan !== null || error !== null) && h(LinkButton, { key: 'again', onClick: load }, error !== null ? t('retry') : t('previewAgain')),
-        h('button', { key: 'close', type: 'button', className: 'dgs-link', onClick: onClose, 'data-autofocus': '' }, t('close')),
+        (plan !== null || error !== null) && h(LinkButton, { key: 'again', variant: 'ghost', onClick: load }, error !== null ? t('retry') : t('previewAgain')),
+        h('button', { key: 'close', type: 'button', className: 'dgs-obtn dgs-obtn-md', onClick: onClose, 'data-autofocus': '' }, t('close')),
         ...actions,
       ]
       return h(Modal, { title: plan?.firstSync && plan.remoteHasData ? t('previewTitleFirst') : t('previewTitle'), onClose, footer, size: 'large' }, body)
@@ -1287,7 +1301,7 @@ window.__ModuleLoader__.load({
     // Fragment of client.js: preview, export, import and version dialogs.
     
     function closeButton(t, onClose, label) {
-      return h('button', { type: 'button', className: 'dgs-link', onClick: onClose, 'data-autofocus': '' }, label ?? t('close'))
+      return h('button', { type: 'button', className: 'dgs-obtn dgs-obtn-md', onClick: onClose, 'data-autofocus': '' }, label ?? t('close'))
     }
     
     /**
@@ -1417,7 +1431,7 @@ window.__ModuleLoader__.load({
       const canApply = info !== null && !info.needsPassphrase && choice !== null && CATEGORY_IDS.some(id => choice[id])
       const footer = [
         // While it runs, Cancel cannot drop a result the user would then never see.
-        h('button', { key: 'cancel', type: 'button', className: 'dgs-link', onClick: () => onClose(null), disabled: busy, 'data-autofocus': '' }, t('cancel')),
+        h('button', { key: 'cancel', type: 'button', className: 'dgs-obtn dgs-obtn-md', onClick: () => onClose(null), disabled: busy, 'data-autofocus': '' }, t('cancel')),
         info?.needsPassphrase
           ? h('button', { key: 'unlock', type: 'button', className: 'dgs-btn', disabled: passphrase === '', onClick: () => describe(passphrase) }, t('unlock'))
           : h('button', { key: 'apply', type: 'button', className: 'dgs-btn', disabled: !canApply || busy, onClick: apply },
@@ -1655,7 +1669,7 @@ window.__ModuleLoader__.load({
           field(ids.second, t('passConfirm'), second, setSecond, false),
           error !== null && h('div', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, error.code === 'local' ? error.message : errorText(t, error)),
           h('div', { className: 'dgs-form-actions' },
-            h('button', { type: 'button', className: 'dgs-link', onClick: close, disabled: saving }, t('cancel')),
+            h('button', { type: 'button', className: 'dgs-obtn', onClick: close, disabled: saving }, t('cancel')),
             h('button', { type: 'submit', className: 'dgs-btn', disabled: saving || first === '' || (changing && current === '') },
               saving && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('confirm')))))
     }
@@ -1690,7 +1704,7 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dgs-desc' }, h('span', { className: 'dgs-reason', 'data-reason': entry.reason }, t(`reason.${entry.reason}`)), ` · ${formatSize(entry.size)}`)),
             h(LinkButton, { onClick: () => onRestore(entry.name) }, t('restoreAction'))))),
           backups.length > shown && h('div', { className: 'dgs-versions-more' },
-            h(LinkButton, { onClick: () => setShown(shown + VERSIONS_PAGE * 3) }, t('versionsMore', { n: Math.min(VERSIONS_PAGE * 3, backups.length - shown), left: backups.length - shown })))))
+            h(LinkButton, { variant: 'ghost', onClick: () => setShown(shown + VERSIONS_PAGE * 3) }, t('versionsMore', { n: Math.min(VERSIONS_PAGE * 3, backups.length - shown), left: backups.length - shown })))))
     }
 
     // Fragment of client.js: the Sync & backup settings page.
@@ -1762,9 +1776,9 @@ window.__ModuleLoader__.load({
       const notices = []
       if (pollError?.code === 'offline') notices.push(h(Alert, { key: 'offline', error: true }, h('p', null, errorText(t, pollError))))
       if (actionError !== null) notices.push(h(Alert, { key: 'err', error: true }, h('p', null, errorText(t, actionError)),
-        h('div', { className: 'dgs-form-actions' }, h(LinkButton, { onClick: () => setActionError(null) }, t('ok')))))
+        h('div', { className: 'dgs-form-actions' }, h(LinkButton, { variant: 'ghost', onClick: () => setActionError(null) }, t('ok')))))
       if (created !== null && connected) notices.push(h(Alert, { key: 'created' }, h('p', null, t('created', { repo: created })),
-        h('div', { className: 'dgs-form-actions' }, h(LinkButton, { onClick: () => setCreated(null) }, t('ok')))))
+        h('div', { className: 'dgs-form-actions' }, h(LinkButton, { variant: 'ghost', onClick: () => setCreated(null) }, t('ok')))))
       if (connected && pending !== null && !busy) {
         if (pending.dismissed === true) {
           // "Later" folds the prompt into one line; automatic sync stays paused until a choice is made.
@@ -1781,7 +1795,7 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'dgs-btn', onClick: operate('restore') }, t('restoreNow')),
               h(LinkButton, { onClick: operate('merge') }, t('mergeInstead')),
               h(LinkButton, { onClick: () => setDialog({ kind: 'preview' }) }, t('previewFirst')),
-              h(LinkButton, { onClick: guard(async () => statusStore.set(await api('dismiss'))) }, t('later')))))
+              h(LinkButton, { variant: 'ghost', onClick: guard(async () => statusStore.set(await api('dismiss'))) }, t('later')))))
         }
       }
       if (connected && status.conflicts.length > 0 && !busy) notices.push(h(Alert, { key: 'conflicts', tone: 'warn' },
@@ -1802,7 +1816,7 @@ window.__ModuleLoader__.load({
               h('p', null, t('warnings')),
               h('ul', { className: 'dgs-list' }, warnings.slice(0, 8).map((w, i) => h('li', { key: i }, warningText(t, w))))),
             notes.length > 0 && h('ul', { className: 'dgs-list' }, notes.map((note, i) => h('li', { key: i }, noteText(t, note)))),
-            h('div', { className: 'dgs-form-actions' }, h(LinkButton, { onClick: guard(async () => statusStore.set(await api('dismiss-result'))) }, t('ok')))))
+            h('div', { className: 'dgs-form-actions' }, h(LinkButton, { variant: 'ghost', onClick: guard(async () => statusStore.set(await api('dismiss-result'))) }, t('ok')))))
         }
       }
     

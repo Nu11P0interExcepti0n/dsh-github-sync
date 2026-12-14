@@ -67,9 +67,9 @@ function SyncSection({ t }) {
   const notices = []
   if (pollError?.code === 'offline') notices.push(h(Alert, { key: 'offline', error: true }, h('p', null, errorText(t, pollError))))
   if (actionError !== null) notices.push(h(Alert, { key: 'err', error: true }, h('p', null, errorText(t, actionError)),
-    h('div', { className: 'dgs-form-actions' }, h(LinkButton, { onClick: () => setActionError(null) }, t('ok')))))
+    h('div', { className: 'dgs-form-actions' }, h(LinkButton, { variant: 'ghost', onClick: () => setActionError(null) }, t('ok')))))
   if (created !== null && connected) notices.push(h(Alert, { key: 'created' }, h('p', null, t('created', { repo: created })),
-    h('div', { className: 'dgs-form-actions' }, h(LinkButton, { onClick: () => setCreated(null) }, t('ok')))))
+    h('div', { className: 'dgs-form-actions' }, h(LinkButton, { variant: 'ghost', onClick: () => setCreated(null) }, t('ok')))))
   if (connected && pending !== null && !busy) {
     if (pending.dismissed === true) {
       // "Later" folds the prompt into one line; automatic sync stays paused until a choice is made.
@@ -86,7 +86,7 @@ function SyncSection({ t }) {
           h('button', { type: 'button', className: 'dgs-btn', onClick: operate('restore') }, t('restoreNow')),
           h(LinkButton, { onClick: operate('merge') }, t('mergeInstead')),
           h(LinkButton, { onClick: () => setDialog({ kind: 'preview' }) }, t('previewFirst')),
-          h(LinkButton, { onClick: guard(async () => statusStore.set(await api('dismiss'))) }, t('later')))))
+          h(LinkButton, { variant: 'ghost', onClick: guard(async () => statusStore.set(await api('dismiss'))) }, t('later')))))
     }
   }
   if (connected && status.conflicts.length > 0 && !busy) notices.push(h(Alert, { key: 'conflicts', tone: 'warn' },
@@ -107,7 +107,7 @@ function SyncSection({ t }) {
           h('p', null, t('warnings')),
           h('ul', { className: 'dgs-list' }, warnings.slice(0, 8).map((w, i) => h('li', { key: i }, warningText(t, w))))),
         notes.length > 0 && h('ul', { className: 'dgs-list' }, notes.map((note, i) => h('li', { key: i }, noteText(t, note)))),
-        h('div', { className: 'dgs-form-actions' }, h(LinkButton, { onClick: guard(async () => statusStore.set(await api('dismiss-result'))) }, t('ok')))))
+        h('div', { className: 'dgs-form-actions' }, h(LinkButton, { variant: 'ghost', onClick: guard(async () => statusStore.set(await api('dismiss-result'))) }, t('ok')))))
     }
   }
 

@@ -57,6 +57,11 @@ const SCENARIOS = {
     // React applies the click on the next frame; then bring the local backups section to the top.
     setTimeout(() => toggle?.closest('.dgs-section')?.scrollIntoView({ block: 'start' }), 150)
   } },
+  conflict: { height: 760, routes: { status: { ...baseStatus, conflicts: [{ kind: 'agents', name: 'AGENTS.md', count: 1 }] }, inventory } },
+  passphrase: { height: 1720, routes: { status: baseStatus, inventory }, after: (doc) => {
+    const row = doc.getElementById('dgs-passphrase'); [...row.querySelectorAll('button')].find(b => b.textContent.trim() === '更改')?.click()
+    setTimeout(() => doc.getElementById('dgs-passphrase')?.scrollIntoView({ block: 'center' }), 150)
+  } },
   offline: { height: 980, routes: { status: { ...baseStatus, connected: false, repo: null, login: null, lastSync: null, nextCheckAt: inMinutes(57) }, inventory } },
   newComputer: { height: 760, routes: { status: { ...baseStatus, lastSync: null, pendingChoice: { updatedAt: minutesAgo(90), updatedBy: 'MacBook-Pro' } }, inventory } },
 }
