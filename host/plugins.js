@@ -1,8 +1,10 @@
 /**
  * Installed plugins as one portable JSON document, and applying a pulled document
- * through Plugin Manager. Only plugins another computer can install the same way are
- * listed: packages from npm or a Git repository, and the optional bundles DSH ships.
- * Plugins installed from a local folder stay on their own computer.
+ * through Plugin Manager:
+ * - `dependencies`: packages from npm or a Git repository, installed by spec;
+ * - `local`: plugins installed from a folder; a link to the folder's Git remote, or a
+ *   note that its source files are in the backup (see local-plugins.js);
+ * - `bundles`: which of them, and of DSH's optional bundles, are switched on.
  */
 import { execFile } from 'node:child_process'
 import { readFile, realpath } from 'node:fs/promises'
@@ -33,22 +35,34 @@ export async function optionalBundles(pluginManager) {
   }
 }
 
+export async function readProfileManifest(profileDir) {
+  return JSON.parse(await readFile(join(profileDir, 'package.json'), 'utf8'))
+}
+
 /**
  * The profile's syncable plugins, in a form two machines compare equal.
  * @param optional - names of shipped optional bundles; null keeps only installed packages.
+ * @param local - local-folder plugins (from local-plugins.js) and their plugins.json entries, or undefined to leave them out.
  */
-export async function readPluginState(profileDir, selfName, optional) {
-  const manifest = JSON.parse(await readFile(join(profileDir, 'package.json'), 'utf8'))
+export async function readPluginState(profileDir, selfName, optional, local) {
+  const manifest = await readProfileManifest(profileDir)
   const dependencies = {}
   for (const name of Object.keys(manifest.dependencies ?? {}).sort()) {
     const spec = String(manifest.dependencies[name])
     if (name === selfName || isLocalSpec(spec)) continue
     dependencies[name] = { spec }
   }
+  const localEntries = {}
+  for (const plugin of local ?? []) {
+    if (plugin.name === selfName && !plugin.self) continue
+    localEntries[plugin.name] = plugin.entry
+  }
   const bundles = [...new Set(manifest.dsh?.profile?.bundles ?? [])]
-    .filter(name => dependencies[name] !== undefined || optional?.has(name) === true)
+    .filter(name => name !== selfName && (dependencies[name] !== undefined || localEntries[name] !== undefined || optional?.has(name) === true))
     .sort()
-  return { version: 2, bundles, dependencies }
+  const state = { version: 3, bundles, dependencies }
+  if (Object.keys(localEntries).length > 0) state.local = Object.fromEntries(Object.entries(localEntries).sort(([a], [b]) => a.localeCompare(b)))
+  return state
 }
 
 function installSpec(name, spec) {
@@ -67,9 +81,10 @@ function problem(result) {
 /**
  * Make this profile's plugins match a document.
  * @param additive - install and enable what the document lists, but remove and disable nothing (imports, first merge).
+ * @param prepareLocal - async (name, entry) => warning | undefined; makes a local plugin's folder exist before it is installed.
  * @returns structured warnings; an empty list means every step succeeded.
  */
-export async function applyPluginState({ pluginManager, profileDir, selfName, target, additive = false, logger }) {
+export async function applyPluginState({ pluginManager, profileDir, selfName, target, additive = false, prepareLocal, fromPortable = p => p, logger }) {
   if (pluginManager === undefined) return [{ code: 'no-plugin-manager', name: '', detail: '' }]
   const warnings = []
   const step = async (code, name, action) => {
@@ -81,34 +96,55 @@ export async function applyPluginState({ pluginManager, profileDir, selfName, ta
     }
   }
   const optional = await optionalBundles(pluginManager)
-  const local = await readPluginState(profileDir, selfName, optional)
+  const manifest = await readProfileManifest(profileDir)
+  const installed = manifest.dependencies ?? {}
   const wanted = target.dependencies ?? {}
+  const wantedLocal = target.local ?? {}
   const selected = new Set(target.bundles ?? [])
   if (!additive) {
-    for (const name of Object.keys(local.dependencies)) {
-      if (wanted[name] === undefined) {
-        logger?.info?.('github-sync: removing plugin', name)
-        await step('remove', name, () => pluginManager.removeBundle(name))
-      }
+    for (const [name, spec] of Object.entries(installed)) {
+      if (name === selfName) continue
+      const keep = isLocalSpec(String(spec)) ? wantedLocal[name] !== undefined : wanted[name] !== undefined
+      // A local plugin missing from a document written before version 3 is left alone: that document did not list local plugins.
+      if (keep || (isLocalSpec(String(spec)) && target.local === undefined)) continue
+      logger?.info?.('github-sync: removing plugin', name)
+      await step('remove', name, () => pluginManager.removeBundle(name))
     }
   }
   for (const [name, entry] of Object.entries(wanted)) {
     if (name === selfName || typeof entry?.spec !== 'string' || isLocalSpec(entry.spec)) continue
-    const current = local.dependencies[name]
-    if (current !== undefined && (current.spec === entry.spec || additive)) continue
+    const current = installed[name]
+    if (current !== undefined && (String(current) === entry.spec || additive)) continue
     if (current !== undefined) await step('remove', name, () => pluginManager.removeBundle(name))
     logger?.info?.('github-sync: installing plugin', name)
     await step('install', name, () => pluginManager.installBundle(installSpec(name, entry.spec), { enabled: selected.has(name) }))
   }
-  const now = new Set((await readPluginState(profileDir, selfName, optional)).bundles)
+  for (const [name, entry] of Object.entries(wantedLocal)) {
+    if (name === selfName || typeof entry?.path !== 'string') continue
+    const dir = fromPortable(entry.path)
+    const current = installed[name]
+    const sameFolder = current !== undefined && isLocalSpec(String(current)) && resolve(profileDir, String(current).slice(5)) === dir
+    // Prepare first: a folder that cannot be cloned or written is reported, not installed.
+    const problemAtFolder = prepareLocal === undefined ? undefined : await prepareLocal(name, entry)
+    if (problemAtFolder !== undefined) { warnings.push(problemAtFolder); continue }
+    if (sameFolder || (current !== undefined && additive)) continue
+    if (current !== undefined) await step('remove', name, () => pluginManager.removeBundle(name))
+    logger?.info?.('github-sync: installing local plugin', name, dir)
+    await step('install', name, () => pluginManager.installBundle(dir, { enabled: selected.has(name) }))
+  }
+  const now = new Set((await readProfileManifest(profileDir)).dsh?.profile?.bundles ?? [])
   for (const name of selected) {
     // An optional bundle this installation does not ship cannot be enabled here.
-    if (now.has(name) || (wanted[name] === undefined && optional !== null && !optional.has(name))) continue
+    const known = wanted[name] !== undefined || wantedLocal[name] !== undefined || optional === null || optional.has(name)
+    if (now.has(name) || !known) continue
+    if (installed[name] === undefined && wanted[name] === undefined && wantedLocal[name] === undefined && optional?.has(name) !== true) continue
     await step('enable', name, () => pluginManager.setBundleEnabled(name, true))
   }
   if (!additive) {
     for (const name of now) {
-      if (!selected.has(name)) await step('disable', name, () => pluginManager.setBundleEnabled(name, false))
+      const syncable = wanted[name] !== undefined || wantedLocal[name] !== undefined || optional?.has(name) === true || (installed[name] !== undefined && !isLocalSpec(String(installed[name])))
+      if (name === selfName || !syncable || selected.has(name)) continue
+      await step('disable', name, () => pluginManager.setBundleEnabled(name, false))
     }
   }
   return warnings
@@ -116,18 +152,21 @@ export async function applyPluginState({ pluginManager, profileDir, selfName, ta
 
 /** Both documents' plugins: every bundle either selects and every package either installs. */
 export function unionPluginState(local, remote) {
-  return {
-    version: 2,
+  const state = {
+    version: 3,
     bundles: [...new Set([...(local.bundles ?? []), ...(remote.bundles ?? [])])].sort(),
     dependencies: Object.fromEntries(Object.entries({ ...local.dependencies, ...remote.dependencies })
       .filter(([, entry]) => typeof entry?.spec === 'string' && !isLocalSpec(entry.spec))
       .sort(([a], [b]) => a.localeCompare(b))),
   }
+  const localPlugins = { ...(local.local ?? {}), ...(remote.local ?? {}) }
+  if (Object.keys(localPlugins).length > 0) state.local = Object.fromEntries(Object.entries(localPlugins).sort(([a], [b]) => a.localeCompare(b)))
+  return state
 }
 
 /** The plugin names a document would install or enable, for showing before an import. */
 export function pluginNames(state) {
-  return [...new Set([...Object.keys(state?.dependencies ?? {}), ...(state?.bundles ?? [])])].sort()
+  return [...new Set([...Object.keys(state?.dependencies ?? {}), ...Object.keys(state?.local ?? {}), ...(state?.bundles ?? [])])].sort()
 }
 
 export async function realDir(path) {

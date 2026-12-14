@@ -68,8 +68,11 @@ function DetailBody({ t, detail }) {
   return h('p', { className: 'dgs-modal-text' }, t(`diff.${diff.type}`))
 }
 
-/** What a sync would change, with each item's difference. */
-function PreviewDialog({ t, onClose, onSync, onResolve, busy }) {
+/**
+ * What a sync would change, with each item's difference.
+ * @param pending - a backup made elsewhere waits for Restore or Merge; the footer offers those instead of Sync now.
+ */
+function PreviewDialog({ t, onClose, onSync, onRestore, onMerge, onResolve, busy, pending }) {
   const [plan, setPlan] = useState(null)
   const [error, setError] = useState(null)
   const [selected, setSelected] = useState(0)
@@ -83,11 +86,13 @@ function PreviewDialog({ t, onClose, onSync, onResolve, busy }) {
   const groups = ACTION_ORDER.map(action => [action, details.map((d, i) => [d, i]).filter(([d]) => d.action === action)]).filter(([, list]) => list.length > 0)
   const current = details[selected]
   const conflicts = details.filter(d => d.action === 'conflict').length
+  // Loading, empty and error states sit in a padded, centered block; the two panes fill the body edge to edge.
+  const state = (content, tone) => h('div', { className: 'dgs-preview-state', 'data-tone': tone }, content)
 
   let body
-  if (error !== null) body = h('p', { className: 'dgs-modal-text', 'data-error': '' }, errorText(t, error))
-  else if (plan === null) body = h('p', { className: 'dgs-modal-text' }, h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('previewLoading'))
-  else if (details.length === 0) body = h('p', { className: 'dgs-modal-text' }, t('previewEmpty'))
+  if (error !== null) body = state([h('p', { key: 'm', className: 'dgs-modal-text', 'data-error': '', role: 'alert' }, errorText(t, error))], 'error')
+  else if (plan === null) body = state(h('p', { className: 'dgs-modal-text' }, h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('previewLoading')))
+  else if (details.length === 0) body = state(h('p', { className: 'dgs-modal-text' }, t('previewEmpty')))
   else {
     const onListKey = (event) => {
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
@@ -105,21 +110,33 @@ function PreviewDialog({ t, onClose, onSync, onResolve, busy }) {
             'data-index': index, tabIndex: index === selected ? 0 : -1,
             className: 'dgs-preview-item', onClick: () => setSelected(index),
           }, h('span', { className: 'dgs-preview-name' }, detailTitle(t, detail)), h(DiffStat, { diff: detail.diff })))))),
-      h('div', { className: 'dgs-preview-detail', 'aria-live': 'polite' }, current !== undefined && h(React.Fragment, null,
+      h('div', { className: 'dgs-preview-detail' }, current !== undefined && h(React.Fragment, null,
         h('div', { className: 'dgs-preview-head' },
           h('span', { className: 'dgs-badge', 'data-action': current.action }, t(`previewGroup.${current.action}`)),
           h('span', { className: 'dgs-title' }, detailTitle(t, current))),
         h(DetailBody, { t, detail: current }))))
   }
+  const go = action => () => { onClose(); action() }
+  let actions = []
+  if (pending) {
+    // Before a first sync with a backup made elsewhere, the choices are the card's: Restore or Merge.
+    actions = [
+      h(LinkButton, { key: 'merge', disabled: busy, onClick: go(onMerge) }, t('mergeInstead')),
+      h('button', { key: 'restore', type: 'button', className: 'dgs-btn', disabled: busy, onClick: go(onRestore) }, t('restoreNow')),
+    ]
+  } else if (conflicts > 0) {
+    actions = [
+      h(LinkButton, { key: 'keep-local', disabled: busy, onClick: go(() => onResolve('local')) }, t('keepLocal')),
+      h('button', { key: 'keep-remote', type: 'button', className: 'dgs-btn', disabled: busy, onClick: go(() => onResolve('remote')) }, t('keepRemote')),
+    ]
+  } else if (details.length > 0) {
+    actions = [h('button', { key: 'sync', type: 'button', className: 'dgs-btn', disabled: busy, onClick: go(onSync) }, t('syncNow'))]
+  }
   const footer = [
     plan?.secretsSkipped && h('span', { key: 'skip', className: 'dgs-desc dgs-footer-note' }, t('secretsSkipped')),
-    plan !== null && h(LinkButton, { key: 'again', onClick: load }, t('previewAgain')),
+    (plan !== null || error !== null) && h(LinkButton, { key: 'again', onClick: load }, error !== null ? t('retry') : t('previewAgain')),
     h('button', { key: 'close', type: 'button', className: 'dgs-link', onClick: onClose, 'data-autofocus': '' }, t('close')),
-    conflicts > 0 && [
-      h(LinkButton, { key: 'keep-local', disabled: busy, onClick: () => { onClose(); onResolve('local') } }, t('keepLocal')),
-      h('button', { key: 'keep-remote', type: 'button', className: 'dgs-btn', disabled: busy, onClick: () => { onClose(); onResolve('remote') } }, t('keepRemote')),
-    ],
-    conflicts === 0 && details.length > 0 && h('button', { key: 'sync', type: 'button', className: 'dgs-btn', disabled: busy, onClick: () => { onClose(); onSync() } }, t('syncNow')),
+    ...actions,
   ]
   return h(Modal, { title: plan?.firstSync && plan.remoteHasData ? t('previewTitleFirst') : t('previewTitle'), onClose, footer, size: 'large' }, body)
 }

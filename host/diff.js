@@ -118,11 +118,19 @@ export function textDiff(fromText, toText, budget) {
   return { type: 'text', added, removed, coarse, hunks, omittedLines: omitted }
 }
 
+/** How a plugin is installed, as one short string: an npm spec, a Git link at a commit, or uploaded source. */
+function describeSpec(entry) {
+  if (typeof entry?.spec === 'string') return entry.spec
+  if (entry?.source === 'git') return `${entry.url.replace(/^https?:\/\/(www\.)?github\.com\//u, '').replace(/\.git$/u, '')}${entry.commit ? ` @ ${entry.commit.slice(0, 7)}` : ''}`
+  if (entry?.source === 'files') return 'source in backup'
+  return ''
+}
+
 /** Plugins and switched-on bundles that differ between two plugin lists. */
 export function pluginDiff(from, to) {
-  const fromDeps = from?.dependencies ?? {}
-  const toDeps = to?.dependencies ?? {}
-  const spec = entry => entry?.spec ?? ''
+  const fromDeps = { ...(from?.dependencies ?? {}), ...(from?.local ?? {}) }
+  const toDeps = { ...(to?.dependencies ?? {}), ...(to?.local ?? {}) }
+  const spec = describeSpec
   const fromBundles = new Set(from?.bundles ?? [])
   const toBundles = new Set(to?.bundles ?? [])
   const added = Object.keys(toDeps).filter(name => fromDeps[name] === undefined).sort()

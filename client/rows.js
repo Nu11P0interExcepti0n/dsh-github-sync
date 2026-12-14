@@ -1,0 +1,194 @@
+// Fragment of client.js: the page's composite rows (status card, categories, passphrase, versions).
+
+const VERSIONS_INLINE = 3
+
+/** owner/name linked to the repository on GitHub. */
+function RepoLink({ repo }) {
+  const name = `${repo.owner}/${repo.name}`
+  return h('a', { className: 'dgs-a', href: `https://github.com/${name}`, target: '_blank', rel: 'noreferrer' }, name)
+}
+
+/** An inline confirmation; the safe choice (Cancel) has focus, so Return never confirms by accident. */
+function InlineConfirm({ t, text, danger, confirmLabel, onConfirm, onCancel }) {
+  const ref = React.useRef(null)
+  React.useEffect(() => { ref.current?.focus() }, [])
+  return h('div', { className: 'dgs-confirm', 'data-danger': danger ? '' : undefined, role: 'alertdialog', 'aria-label': text,
+    onKeyDown: (event) => { if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); onCancel() } } },
+  h('p', null, text),
+  h('div', { className: 'dgs-form-actions' },
+    h(LinkButton, { ref, onClick: onCancel }, t('cancel')),
+    h('button', { type: 'button', className: 'dgs-btn', 'data-danger': danger ? '' : undefined, onClick: onConfirm }, confirmLabel ?? t('confirm'))))
+}
+
+function resultSummary(t, result) {
+  const count = list => (Array.isArray(list) ? list.length : 0)
+  if (result.kind === 'import') {
+    const n = count(result.applied)
+    return `${t(`done.${result.label === 'file' ? 'import' : 'version'}`)}${n === 0 ? t('resultNone') : t('resultApplied', { n })}`
+  }
+  const up = count(result.push) + count(result.deleteRemote)
+  const down = count(result.pull) + count(result.deleteLocal)
+  const parts = []
+  if (up > 0) parts.push(t('resultUp', { n: up }))
+  if (down > 0) parts.push(t('resultDown', { n: down }))
+  return `${t(`done.${result.kind}`)}${parts.length === 0 ? t('resultNone') : parts.join(t('listSep'))}`
+}
+
+/** Notes about local plugins another computer cannot fully get (unpushed commits, uncommitted files). */
+function noteText(t, note) {
+  return t(`note.${note.code}`, { name: note.name, n: note.n ?? 0 })
+}
+
+/** The state line and the one thing that needs attention, at the top of the page. */
+function StatusCard({ t, status, busy, running, onSync, onEdit, onConnect, editing, notices }) {
+  const last = status.lastResult
+  const s = status.settings
+  let tone = 'idle'
+  let headline
+  let detail = null
+  if (!status.connected) {
+    headline = t('card.offline')
+    detail = t('card.offlineDetail')
+  } else if (busy) {
+    tone = 'busy'
+    headline = t(`running.${running}`)
+  } else if (status.pendingChoice !== null) {
+    tone = 'warn'
+    headline = t('card.choose')
+  } else if (status.conflicts.length > 0) {
+    tone = 'warn'
+    headline = t('card.conflicts', { n: status.conflicts.length })
+  } else if (last?.ok === false && last.kind !== 'import' && last.kind !== 'backup') {
+    tone = 'error'
+    headline = t(`failed.${last.kind === 'restore' ? 'restore' : 'sync'}`, { time: relativeTime(t, last.at) })
+    detail = errorText(t, last.error)
+  } else {
+    tone = 'ok'
+    headline = status.lastSync ? t('card.synced', { time: relativeTime(t, status.lastSync) }) : t('neverSynced')
+    if (s.interval === 0) detail = t('card.manual')
+    else if (s.mode === 'backup-only') detail = t('card.uploadOnly')
+    else if (status.nextCheckAt) detail = t('card.next', { time: untilTime(t, status.nextCheckAt) })
+  }
+  const repoLine = status.connected && h('span', { className: 'dgs-card-repo' }, h(RepoLink, { repo: status.repo }))
+  return h('div', { className: 'dgs-card', 'data-tone': tone },
+    h('div', { className: 'dgs-card-main' },
+      h('span', { className: 'dgs-dot', 'data-tone': tone, 'aria-hidden': true }),
+      h('div', { className: 'dgs-text' },
+        h('div', { className: 'dgs-card-title' }, headline),
+        h('div', { className: 'dgs-desc', 'data-error': tone === 'error' ? '' : undefined },
+          repoLine, repoLine && detail ? ' · ' : '', detail)),
+      h('div', { className: 'dgs-actions' }, status.connected
+        ? [
+            // Same label and width while running; the spinner says it is busy.
+            h('button', { key: 'sync', type: 'button', className: 'dgs-btn', onClick: onSync, disabled: running !== null || status.pendingChoice !== null, 'aria-busy': busy || undefined },
+              busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('syncNow')),
+            h(LinkButton, { key: 'edit', onClick: onEdit, disabled: busy, expanded: editing }, t('edit')),
+          ]
+        : !editing && h('button', { type: 'button', className: 'dgs-btn', onClick: onConnect }, t('connect')))),
+    notices.length > 0 && h('div', { className: 'dgs-card-notices' }, notices))
+}
+
+/** A plugin title in the page's language; the Host sends { en, zh, ... }. */
+function localTitle(t, title) {
+  if (typeof title === 'string') return title
+  const lang = t('lang')
+  return title?.[lang] ?? Object.entries(title ?? {}).find(([key]) => key.startsWith(lang))?.[1] ?? title?.en ?? ''
+}
+
+/** How one local-folder plugin syncs: a link to its remote, or its source in the backup. */
+function localPluginLine(t, plugin) {
+  const name = localTitle(t, plugin.title)
+  if (plugin.via === 'files') return t('inv.localFiles', { name })
+  const repo = (plugin.url ?? '').replace(/^https?:\/\/(www\.)?github\.com\//u, '').replace(/^git@github\.com:/u, '').replace(/\.git$/u, '')
+  const warn = plugin.unpushed > 0 ? t('note.unpushed', { name: '', n: plugin.unpushed }).trim() : plugin.dirty ? t('note.dirtyShort') : ''
+  return `${t('inv.localGit', { name, repo })}${warn ? `（${warn}）` : ''}`
+}
+
+/** One "what to sync" row with what it covers on this computer. */
+function CategoryRow({ t, id, on, onChange, disabled, inv, status, onSetPass }) {
+  let detail = null
+  let desc = t(`category.${id}Hint`)
+  let control = h(Toggle, { checked: on, disabled, label: t(`category.${id}`), onChange })
+  if (id === 'secrets' && !status.hasPassphrase) {
+    // Without a passphrase nothing is encrypted, so nothing is uploaded: show it off and offer the fix here.
+    desc = t('passNeeded')
+    control = [h(LinkButton, { key: 'set', onClick: onSetPass }, t('setPass')), h(Toggle, { key: 'tg', checked: false, disabled: true, label: t('category.secrets'), onChange })]
+  }
+  if (inv !== null) {
+    if (id === 'secrets') {
+      const synced = inv.secrets.filter(x => !x.excluded).map(x => x.name)
+      const left = inv.secrets.filter(x => x.excluded).map(x => x.name)
+      detail = [synced.length === 0 ? t('inv.none') : t('inv.keys', { n: synced.length, names: nameList(t, synced, 3) }),
+        left.length > 0 && t('inv.keysLeft', { names: left.join(t('listSep')) })].filter(Boolean).join(' · ')
+    } else if (id === 'skills') {
+      detail = inv.skills.length > 0 ? t('inv.skills', { n: inv.skills.length, names: nameList(t, inv.skills, 4) })
+        : inv.linkedSkills.length > 0 ? t('inv.skillsOnlyLinked', { n: inv.linkedSkills.length }) : t('inv.none')
+      if (inv.skills.length > 0 && inv.linkedSkills.length > 0) detail += ` · ${t('inv.linked', { n: inv.linkedSkills.length })}`
+    } else if (id === 'plugins') {
+      const names = inv.plugins.map(p => localTitle(t, p.title))
+      const lines = [names.length > 0 && t('inv.plugins', { n: names.length, names: nameList(t, names, 3) }),
+        ...inv.localPlugins.map(p => localPluginLine(t, p))].filter(Boolean)
+      detail = lines.length === 0 ? t('inv.none') : h(React.Fragment, null, lines.map((line, i) => h('div', { key: i }, line)))
+    }
+  }
+  return h(Row, { title: t(`category.${id}`), desc, detail }, control)
+}
+
+/**
+ * Set the first passphrase, or change it. Changing needs the current one: API keys already on
+ * GitHub are re-encrypted with the new one, and other computers then need the new one too.
+ */
+function PassphraseRow({ t, status, disabled, open, setOpen }) {
+  const [current, setCurrent] = useState('')
+  const [first, setFirst] = useState('')
+  const [second, setSecond] = useState('')
+  const [error, setError] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(null)
+  const ids = { current: useId(), first: useId(), second: useId() }
+  const changing = status.hasPassphrase
+  const close = () => { setOpen(false); setCurrent(''); setFirst(''); setSecond(''); setError(null) }
+  const submit = async (event) => {
+    event.preventDefault()
+    if (first.length < 8) { setError({ code: 'local', message: t('passShort') }); return }
+    if (first !== second) { setError({ code: 'local', message: t('passMismatch') }); return }
+    setSaving(true)
+    setError(null)
+    try {
+      const result = await api('passphrase', { current, next: first })
+      statusStore.set(result.status)
+      close()
+      setSaved(result.rewrapped ? t('passChanged') : t('passStored'))
+    } catch (caught) {
+      setError(caught)
+    } finally {
+      setSaving(false)
+    }
+  }
+  const desc = saved ?? (changing ? t('passSetHint') : t('passMissing'))
+  if (!open) {
+    return h(Row, { title: t('passLabel'), desc },
+      h(LinkButton, { onClick: () => { setSaved(null); setOpen(true) }, disabled }, changing ? t('changePass') : t('setPass')))
+  }
+  const field = (id, label, value, set, autoFocus) => h('div', { className: 'dgs-field' },
+    h('label', { className: 'dgs-label', htmlFor: id }, label),
+    h('input', { id, className: 'dgs-input', type: 'password', autoComplete: id === ids.current ? 'current-password' : 'new-password', value, autoFocus, onChange: e => set(e.target.value) }))
+  return h(Row, { title: t('passLabel'), desc: changing ? t('passChangeWarn') : t('passWarn'), stack: true },
+    h('form', { className: 'dgs-panel', onSubmit: submit, onKeyDown: (e) => { if (e.key === 'Escape' && !saving) { e.stopPropagation(); close() } } },
+      changing && field(ids.current, t('passCurrent'), current, setCurrent, true),
+      field(ids.first, t('passNew'), first, setFirst, !changing),
+      field(ids.second, t('passConfirm'), second, setSecond, false),
+      error !== null && h('div', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, error.code === 'local' ? error.message : errorText(t, error)),
+      h('div', { className: 'dgs-form-actions' },
+        h('button', { type: 'button', className: 'dgs-link', onClick: close, disabled: saving }, t('cancel')),
+        h('button', { type: 'submit', className: 'dgs-btn', disabled: saving || first === '' || (changing && current === '') },
+          saving && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('confirm')))))
+}
+
+function VersionRows({ t, backups, onRestore, limit }) {
+  return h('ul', { className: 'dgs-versions' }, backups.slice(0, limit).map(entry => h('li', { key: entry.name, className: 'dgs-version' },
+    h('div', { className: 'dgs-text' },
+      h('div', { className: 'dgs-title' }, formatTime(entry.at)),
+      h('div', { className: 'dgs-desc' }, `${t(`reason.${entry.reason}`)} · ${formatSize(entry.size)}`)),
+    h(LinkButton, { onClick: () => onRestore(entry.name) }, t('restoreAction')))))
+}

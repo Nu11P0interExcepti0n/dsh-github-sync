@@ -70,7 +70,9 @@ function Modal({ title, onClose, footer, children, wide, size }) {
     if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); onClose(); return }
     if (event.key !== 'Tab') return
     event.stopPropagation()
+    // Elements taken out of the tab order (tabindex=-1, such as unselected preview items) do not bound the loop.
     const focusable = [...(panel.current?.querySelectorAll('button:not(:disabled), input:not(:disabled), a[href]') ?? [])]
+      .filter(node => node.getAttribute('tabindex') !== '-1')
     if (focusable.length === 0) { event.preventDefault(); return }
     const [first, last] = [focusable[0], focusable[focusable.length - 1]]
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }

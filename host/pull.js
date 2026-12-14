@@ -2,9 +2,10 @@
  * Apply pulled items in dependency order: files, secrets, installed plugins, and the
  * profile patch last because writing it recomposes the profile.
  */
-import { rm } from 'node:fs/promises'
+import { mkdir, rm } from 'node:fs/promises'
 import { PLUGINS_FILE, PROFILE_PATCH, assertPlainPath, decodeRemote, locate } from './items.js'
-import { writeAtomic } from './paths.js'
+import { ensureLocalFolder } from './local-plugins.js'
+import { fromPortable, writeAtomic } from './paths.js'
 import { applyPluginState } from './plugins.js'
 import { applySecretItems } from './secrets.js'
 
@@ -65,6 +66,7 @@ export async function applyPulls(engine, { actions, source, env }) {
   async function pullFile(key, action) {
     const where = locate(key, env)
     if (where === undefined || where.special !== undefined) throw new Error('not a file this plugin manages')
+    if (where.plugin !== undefined) await mkdir(where.root, { recursive: true })
     await assertPlainPath(where.root, where.path)
     // A local backup of everything this run may change was taken before any write.
     if (action === 'delete-local') {
@@ -78,7 +80,9 @@ export async function applyPulls(engine, { actions, source, env }) {
   async function pullPlugins(target, additive) {
     const problems = await applyPluginState({
       pluginManager: engine.pluginManager, profileDir: env.profileDir, selfName: env.selfName,
-      target: structuredClone(target), additive, logger: engine.logger,
+      target: structuredClone(target), additive, logger: engine.logger, fromPortable,
+      // A linked plugin is cloned from its remote; a plugin without one got its files above.
+      prepareLocal: (name, entry) => ensureLocalFolder(name, entry, engine.controller.signal),
     })
     if (problems.length > 0) {
       failed.push(PLUGINS_FILE)

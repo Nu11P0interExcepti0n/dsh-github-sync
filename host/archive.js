@@ -117,6 +117,11 @@ export async function moveBackups(from, to) {
   return moved
 }
 
+/** Why a backup was written, from its name: dsh-backup-YYYYMMDD-HHMMSS-<reason>.dshbackup. */
+export function reasonOf(name) {
+  return /^dsh-backup-\d{8}-\d{6}-([a-z-]+)\.dshbackup$/u.exec(name)?.[1] ?? 'auto'
+}
+
 /** Timestamped local backups in one folder, newest first. */
 export class LocalBackups {
   constructor(dir) {
@@ -131,7 +136,7 @@ export class LocalBackups {
       if (!name.startsWith(PREFIX) || !name.endsWith(EXTENSION)) continue
       try {
         const info = await stat(join(this.dir, name))
-        out.push({ name, size: info.size, at: info.mtime.toISOString(), reason: /-(\w+)\.dshbackup$/u.exec(name)?.[1] ?? 'auto' })
+        out.push({ name, size: info.size, at: info.mtime.toISOString(), reason: reasonOf(name) })
       } catch { /* removed meanwhile */ }
     }
     return out.sort((a, b) => b.name.localeCompare(a.name))

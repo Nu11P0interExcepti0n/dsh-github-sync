@@ -4,7 +4,7 @@ import { KDF, checkValue, deriveKeys, newSalt } from './crypto.js'
 import { SyncError, failure } from './errors.js'
 import { GitHub, GitHubError } from './github.js'
 import { MANIFEST, stableJson } from './items.js'
-import { runOnce } from './run.js'
+import { rewrapSecrets, runOnce } from './run.js'
 import { LocalBackups, snapshotBody } from './archive.js'
 import { applyArchive } from './restore.js'
 import { optionalBundles } from './plugins.js'
@@ -194,10 +194,42 @@ export class SyncEngine {
     }
   }
 
+  /** A local backup; its failure is kept as `backupError` so the page can show it beside Versions. */
   async backupNow(reason) {
     const settings = await this.store.settings()
-    const name = await this.backupBeforeChange(settings, reason)
-    return { ok: true, kind: 'backup', name, unchanged: name === null, at: new Date().toISOString() }
+    try {
+      const name = await this.backupBeforeChange(settings, reason)
+      const state = await this.store.state()
+      if (state.backupError !== undefined) await this.store.saveState({ ...state, backupError: undefined })
+      return { ok: true, kind: 'backup', name, unchanged: name === null, at: new Date().toISOString() }
+    } catch (error) {
+      const state = await this.store.state()
+      await this.store.saveState({ ...state, backupError: failure('backup', error) })
+      throw error
+    }
+  }
+
+  /**
+   * Change the sync passphrase. API keys on GitHub are re-encrypted with a new salt, which
+   * needs the current passphrase; other computers then need the new one.
+   */
+  async changePassphrase({ current, next }) {
+    if (typeof next !== 'string' || next.length < 8) throw new SyncError('short-passphrase', 'Use at least 8 characters.')
+    const settings = await this.store.settings()
+    const secrets = await this.store.secrets()
+    const saved = typeof secrets.passphrase === 'string' ? secrets.passphrase : ''
+    if (saved !== '' && current !== saved) throw new SyncError('wrong-passphrase', 'The current passphrase is not correct.')
+    const connected = settings.repo !== null && typeof secrets.token === 'string' && secrets.token !== ''
+    let rewrapped = false
+    if (connected) {
+      if (this.current !== undefined) throw new SyncError('busy', 'A sync is already running.')
+      this.currentKind = 'passphrase'
+      const work = rewrapSecrets(this, { repo: settings.repo, token: secrets.token, from: saved, to: next })
+      this.current = work
+      try { rewrapped = await work } finally { this.current = undefined; this.currentKind = null }
+    }
+    await this.store.saveSecrets({ passphrase: next })
+    return { ok: true, rewrapped }
   }
 
   /** Import a file or restore a local version: back up first, then write the archive's items. */

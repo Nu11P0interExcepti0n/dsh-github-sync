@@ -36,7 +36,13 @@ export function fakePluginManager(profileDir, log, { fail = false } = {}) {
   return {
     async listBundles() { return [{ name: 'cua', optional: true, availability: 'installation' }, { name: 'base', optional: false, availability: 'installation' }] },
     async installBundle(spec, o) { log.push(['install', spec, o.enabled]); if (fail) return { application: 'failed', error: { code: 'operation-error', diagnostic: 'offline' } }
-      const pj = await readPj(); const name = spec.replace(/@[^@/]+$/, ''); pj.dependencies[name] = spec.slice(name.length + 1); if (o.enabled) pj.dsh.profile.bundles.push(name); await writePj(pj); return { application: 'applied' } },
+      const pj = await readPj()
+      // A folder installs as link:<folder> under the name in its package.json, like Plugin Manager.
+      let name, saved
+      if (spec.startsWith('/')) { name = JSON.parse(await readFile(join(spec, 'package.json'), 'utf8')).name; saved = `link:${spec}` }
+      else if (/^(github:|git\+|https?:)/u.test(spec)) { name = spec.replace(/^github:[^/]+\//u, '').replace(/#.*$/u, ''); saved = spec }
+      else { name = spec.replace(/@[^@/]+$/, ''); saved = spec.slice(name.length + 1) }
+      pj.dependencies[name] = saved; if (o.enabled) pj.dsh.profile.bundles.push(name); await writePj(pj); return { application: 'applied' } },
     async removeBundle(name) { log.push(['remove', name]); const pj = await readPj(); delete pj.dependencies[name]; pj.dsh.profile.bundles = pj.dsh.profile.bundles.filter(x => x !== name); await writePj(pj); return { application: 'applied' } },
     async setBundleEnabled(name, on) { log.push(['enable', name, on]); const pj = await readPj(); pj.dsh.profile.bundles = on ? [...new Set([...pj.dsh.profile.bundles, name])] : pj.dsh.profile.bundles.filter(x => x !== name); await writePj(pj); return { application: 'applied' } },
   }

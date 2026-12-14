@@ -4,27 +4,55 @@ function closeButton(t, onClose, label) {
   return h('button', { type: 'button', className: 'dgs-link', onClick: onClose, 'data-autofocus': '' }, label ?? t('close'))
 }
 
-/** Choose categories, then download one .dshbackup file. */
+/**
+ * Choose categories, then save one .dshbackup file. The file is fetched first, so an error
+ * stays in the dialog instead of replacing the page, and success names the saved file.
+ */
 function ExportDialog({ t, status, onClose }) {
   const [choice, setChoice] = useState({ settings: true, secrets: status.hasPassphrase, skills: true, plugins: true })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [done, setDone] = useState(null)
   const none = CATEGORY_IDS.every(id => !choice[id])
   const notes = status.hasPassphrase ? {} : { secrets: t('exportNoPass') }
   const available = status.hasPassphrase ? undefined : ['settings', 'skills', 'plugins']
-  const download = () => {
-    const categories = CATEGORY_IDS.filter(id => choice[id]).join(',')
-    const link = document.createElement('a')
-    link.href = `${ROUTE}/export?categories=${encodeURIComponent(categories)}&encrypt=${choice.secrets ? '1' : '0'}`
-    link.rel = 'noopener'
-    link.click()
-    onClose()
+  const download = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const categories = CATEGORY_IDS.filter(id => choice[id]).join(',')
+      const response = await fetch(`${ROUTE}/export?categories=${encodeURIComponent(categories)}&encrypt=${choice.secrets ? '1' : '0'}`, { cache: 'no-store' })
+      if (!response.ok) {
+        let data = null
+        try { data = await response.json() } catch { /* not JSON */ }
+        throw Object.assign(new Error(data?.error?.message ?? `HTTP ${String(response.status)}`), { code: data?.error?.code ?? 'failed' })
+      }
+      const name = /filename="([^"]+)"/u.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? 'dsh-backup.dshbackup'
+      const url = URL.createObjectURL(await response.blob())
+      const link = document.createElement('a')
+      link.href = url
+      link.download = name
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      setDone(name)
+    } catch (caught) {
+      setError(caught)
+    } finally {
+      setBusy(false)
+    }
   }
-  return h(Modal, {
-    title: t('exportTitle'), onClose,
-    footer: [closeButton(t, onClose, t('cancel')), h('button', { key: 'go', type: 'button', className: 'dgs-btn', disabled: none, onClick: download }, t('exportAction'))],
-  },
-  h('p', { className: 'dgs-modal-text' }, t('exportBody')),
-  h(CategoryPicker, { t, value: choice, onChange: setChoice, available, notes }),
-  choice.secrets && h('p', { className: 'dgs-desc' }, t('exportEncrypted')))
+  const footer = done !== null
+    ? [closeButton(t, onClose, t('ok'))]
+    : [closeButton(t, onClose, t('cancel')), h('button', { key: 'go', type: 'button', className: 'dgs-btn', disabled: none || busy, onClick: download },
+        busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('exportAction'))]
+  return h(Modal, { title: t('exportTitle'), onClose, footer },
+    done !== null
+      ? h('p', { className: 'dgs-modal-text', role: 'status' }, t('exportDone', { name: done }))
+      : h(React.Fragment, null,
+        h('p', { className: 'dgs-modal-text' }, t('exportBody')),
+        h(CategoryPicker, { t, value: choice, onChange: setChoice, available, notes }),
+        choice.secrets && h('p', { className: 'dgs-desc' }, t('exportEncrypted')),
+        error !== null && h('p', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error))))
 }
 
 /**
@@ -37,6 +65,7 @@ function ApplyBackupDialog({ t, source, onClose }) {
   const [passphrase, setPassphrase] = useState('')
   const [choice, setChoice] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState(null)
   const passId = useId()
   const describe = async (phrase) => {
     setError(null)
@@ -59,18 +88,31 @@ function ApplyBackupDialog({ t, source, onClose }) {
     setError(null)
     try {
       const categories = CATEGORY_IDS.filter(id => choice[id])
-      const result = source.kind === 'file'
+      const outcome = source.kind === 'file'
         ? await apiBytes(`import?categories=${encodeURIComponent(categories.join(','))}`, source.file, passphrase)
         : await api('restore-local', { name: source.name, categories, passphrase })
+      // The result shows here, where the user acted; the page's card does not repeat it.
+      await api('dismiss-result').catch(() => {})
       await statusStore.refresh()
-      onClose(result)
+      setResult(outcome)
     } catch (caught) {
       setError(caught)
+    } finally {
       setBusy(false)
     }
   }
   const title = source.kind === 'file' ? t('importTitle') : t('versionRestoreTitle')
   let body
+  if (result !== null) {
+    const warnings = Array.isArray(result.warnings) ? result.warnings : []
+    return h(Modal, { title, onClose: () => onClose(result), footer: [closeButton(t, () => onClose(result), t('ok'))] },
+      h('p', { className: 'dgs-modal-text', role: 'status' }, resultSummary(t, result), result.reloadSuggested ? ` ${t('restartHint')}` : ''),
+      result.applied?.length > 0 && h('ul', { className: 'dgs-list' }, result.applied.map(item => h('li', { key: `${item.kind}:${item.name}` }, itemText(t, item)))),
+      warnings.length > 0 && h(React.Fragment, null,
+        h('p', { className: 'dgs-desc', 'data-error': '' }, t('warnings')),
+        h('ul', { className: 'dgs-list' }, warnings.slice(0, 8).map((w, i) => h('li', { key: i }, warningText(t, w))))),
+      result.backupName && h('p', { className: 'dgs-desc' }, t('importBackedUp')))
+  }
   if (info === null && error === null) body = h('p', { className: 'dgs-modal-text' }, h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('reading'))
   else if (info?.needsPassphrase) {
     body = h('form', { className: 'dgs-field', onSubmit: (e) => { e.preventDefault(); void describe(passphrase) } },
@@ -91,7 +133,7 @@ function ApplyBackupDialog({ t, source, onClose }) {
     info?.needsPassphrase
       ? h('button', { key: 'unlock', type: 'button', className: 'dgs-btn', disabled: passphrase === '', onClick: () => describe(passphrase) }, t('unlock'))
       : h('button', { key: 'apply', type: 'button', className: 'dgs-btn', disabled: !canApply || busy, onClick: apply },
-        busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), source.kind === 'file' ? t('importAction') : t('restoreAction2')),
+        busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), source.kind === 'file' ? t('importAction') : t('restoreAction')),
   ]
   return h(Modal, { title, onClose: () => { if (!busy) onClose(null) }, footer },
     body, error !== null && h('p', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error)))
@@ -120,7 +162,7 @@ function VersionsDialog({ t, status, onClose, onRestore }) {
       h('div', { className: 'dgs-text' },
         h('div', { className: 'dgs-title' }, formatTime(entry.at, true)),
         h('div', { className: 'dgs-desc' }, `${t(`reason.${entry.reason}`)} · ${formatSize(entry.size)}`)),
-      h(LinkButton, { onClick: () => onRestore(entry.name) }, t('restoreAction2'))))),
+      h(LinkButton, { onClick: () => onRestore(entry.name) }, t('restoreAction'))))),
   error !== null && h('p', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error)))
 }
 

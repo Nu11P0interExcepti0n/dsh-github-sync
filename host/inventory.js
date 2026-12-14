@@ -3,7 +3,8 @@
  * fingerprint of everything sync reads, so local edits can be uploaded soon after they happen.
  */
 import { readdir, readFile, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { localPlugins } from './local-plugins.js'
 import { lstatOptional } from './paths.js'
 import { isLocalSpec } from './plugins.js'
 import { readSecretItems } from './secrets.js'
@@ -53,19 +54,27 @@ export async function inventory(env, bundles) {
   const byName = new Map((bundles ?? []).map(bundle => [bundle.name, bundle]))
   const selected = new Set(manifest.dsh?.profile?.bundles ?? [])
   const plugins = []
-  const localPlugins = []
   for (const [name, spec] of Object.entries(manifest.dependencies ?? {})) {
-    if (name === env.selfName) continue
-    const entry = { name, title: titleOf(byName.get(name), name), enabled: selected.has(name) }
-    if (isLocalSpec(String(spec))) localPlugins.push(entry)
-    else plugins.push(entry)
+    if (name === env.selfName || isLocalSpec(String(spec))) continue
+    plugins.push({ name, title: titleOf(byName.get(name), name), enabled: selected.has(name) })
   }
+  // Local-folder plugins: synced as a link when the folder has a Git remote, else with their source.
+  const localPluginsHere = (await localPlugins(manifest, env.profileDir, env.selfName, env.selfDir)).map(plugin => ({
+    name: plugin.name,
+    title: titleOf(byName.get(plugin.name), plugin.name),
+    enabled: plugin.enabled,
+    self: plugin.self === true,
+    via: plugin.git === null ? 'files' : 'git',
+    url: plugin.git?.url ?? null,
+    unpushed: plugin.git?.unpushed ?? null,
+    dirty: plugin.git?.dirty === true,
+  }))
   for (const bundle of bundles ?? []) {
     if (bundle.optional === true && bundle.availability === 'installation' && selected.has(bundle.name)) {
       plugins.push({ name: bundle.name, title: titleOf(bundle, bundle.name), enabled: true, official: true })
     }
   }
-  return { settings, secrets, skills: skills.sort(), linkedSkills: linkedSkills.sort(), plugins, localPlugins }
+  return { settings, secrets, skills: skills.sort(), linkedSkills: linkedSkills.sort(), plugins, localPlugins: localPluginsHere }
 }
 
 /** Sizes and modification times of every file sync reads; equal fingerprints mean nothing changed. */
@@ -92,5 +101,16 @@ export async function fingerprint(env) {
     }
   }
   await walk(join(env.home, 'skills'), 0)
+  // Local plugins: a new commit changes the link; a file edit changes uploaded source.
+  try {
+    const manifest = JSON.parse(await readFile(join(env.profileDir, 'package.json'), 'utf8'))
+    for (const [, spec] of Object.entries(manifest.dependencies ?? {})) {
+      if (!/^(link|file):/u.test(String(spec))) continue
+      const dir = resolve(env.profileDir, String(spec).slice(5))
+      await add(join(dir, '.git', 'HEAD'))
+      await add(join(dir, '.git', 'index'))
+      await add(join(dir, '.git', 'logs', 'HEAD'))
+    }
+  } catch { /* no manifest */ }
   return parts.join('\n')
 }

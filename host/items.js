@@ -8,7 +8,8 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { gitBlobSha, secretHash } from './crypto.js'
 import { fromPortable, isSafeRelative, joinInside, lstatOptional, readOptional, toPortable } from './paths.js'
-import { readPluginState } from './plugins.js'
+import { LOCAL_PREFIX, listPluginFiles, localEntry, localPlugins, safeName } from './local-plugins.js'
+import { readPluginState, readProfileManifest } from './plugins.js'
 import { readSecretItems } from './secrets.js'
 
 export const MANIFEST = 'dsh-sync.json'
@@ -28,7 +29,7 @@ const FIXED = {
 
 export function categoryOf(key) {
   if (key.startsWith('secret:')) return 'secrets'
-  if (key === PLUGINS_FILE) return 'plugins'
+  if (key === PLUGINS_FILE || key.startsWith(LOCAL_PREFIX)) return 'plugins'
   if (key.startsWith('home/skills/')) return 'skills'
   if (FIXED[key] !== undefined) return 'settings'
   return undefined
@@ -73,7 +74,26 @@ export function locate(key, env) {
     const root = join(env.home, 'skills')
     return { root, path: joinInside(root, key.slice('home/skills/'.length)) }
   }
+  const local = new RegExp(`^${LOCAL_PREFIX}([^/]+)/(.+)$`, 'u').exec(key)
+  if (local !== null) {
+    // The folder comes from this computer's plugin list, else from the plugins.json being pulled.
+    const root = env.localDirs?.get(local[1])
+    if (root === undefined) return undefined
+    return { root, path: joinInside(root, local[2]), plugin: local[1] }
+  }
   return undefined
+}
+
+/** Safe name → folder of every local plugin known here or in a plugin document. */
+export function localDirs(localPluginsHere, ...documents) {
+  const dirs = new Map()
+  for (const document of documents) {
+    for (const [name, entry] of Object.entries(document?.local ?? {})) {
+      if (typeof entry?.path === 'string') dirs.set(safeName(name), fromPortable(entry.path))
+    }
+  }
+  for (const plugin of localPluginsHere ?? []) dirs.set(safeName(plugin.name), plugin.dir)
+  return dirs
 }
 
 /** Refuse a write that would pass through a symbolic link below the item's root. */
@@ -130,9 +150,20 @@ export async function collectLocal(env, keys) {
     for (const entry of entries) if (entry.isDirectory()) await walkSkill(items, skills, entry.name, env.maxFileBytes)
   }
   if (on('plugins')) {
-    const state = await readPluginState(env.profileDir, env.selfName, env.optionalBundles)
+    const manifest = await readProfileManifest(env.profileDir)
+    const local = (await localPlugins(manifest, env.profileDir, env.selfName, env.selfDir))
+      .map(plugin => ({ ...plugin, entry: localEntry(plugin) }))
+    env.localPlugins = local
+    const state = await readPluginState(env.profileDir, env.selfName, env.optionalBundles, local)
     const bytes = Buffer.from(stableJson(state), 'utf8')
     items.set(PLUGINS_FILE, { key: PLUGINS_FILE, hash: gitBlobSha(bytes), bytes, state })
+    // Only plugins without a remote carry their source; the others are links in plugins.json.
+    for (const plugin of local) {
+      if (plugin.entry.source !== 'files') continue
+      for (const file of await listPluginFiles(plugin.dir, env.maxFileBytes)) {
+        await addFile(items, `${LOCAL_PREFIX}${safeName(plugin.name)}/${file.rel}`, join(plugin.dir, file.rel), file.executable)
+      }
+    }
   }
   if (on('secrets')) {
     for (const [id, value] of await readSecretItems(env.home, env.excludeSecrets)) {
@@ -171,6 +202,8 @@ export function describe(key) {
   if (key === PLUGINS_FILE) return { kind: 'plugins', name: '' }
   const skill = /^home\/skills\/([^/]+)\//u.exec(key)
   if (skill !== null) return { kind: 'skill', name: skill[1] }
+  const plugin = new RegExp(`^${LOCAL_PREFIX}([^/]+)/`, 'u').exec(key)
+  if (plugin !== null) return { kind: 'plugin-source', name: plugin[1].replace('__', '/').replace(/^(?!@)(.+\/)/u, '@$1') }
   return { kind: 'file', name: key }
 }
 

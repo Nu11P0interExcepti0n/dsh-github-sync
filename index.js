@@ -117,6 +117,7 @@ export function apply(ctx, config = {}) {
       backupDirCustom: settings.backupDir !== null,
       backups: backups.slice(0, 100),
       lastBackup: state.lastBackup ?? null,
+      backupError: state.backupError ?? null,
       nextCheckAt: connected && settings.interval > 0 && state.pendingChoice === undefined && lastAttempt > 0
         ? new Date(lastAttempt + settings.interval * 60_000).toISOString() : null,
       canChooseFolder: ctx.get('directoryPicker')?.capability?.().kind === 'native',
@@ -180,6 +181,17 @@ export function apply(ctx, config = {}) {
       await store.updateSettings(patch)
       return status()
     }],
+    ['passphrase', 'POST', async (request) => {
+      const body = await readBody(request)
+      const current = await ready
+      const result = await current.changePassphrase({ current: typeof body.current === 'string' ? body.current : '', next: body.next })
+      return { ...result, status: await status() }
+    }],
+    ['dismiss-result', 'POST', async () => {
+      const state = await store.state()
+      if (state.lastResult) await store.saveState({ ...state, lastResult: { ...state.lastResult, dismissed: true } })
+      return status()
+    }],
     ['preview', 'POST', async request => run('preview', { details: (await readBody(request)).details === true })],
     ['sync', 'POST', () => start('sync')],
     ['merge', 'POST', async (request) => {
@@ -191,6 +203,11 @@ export function apply(ctx, config = {}) {
     ['dismiss', 'POST', async () => {
       const state = await store.state()
       if (state.pendingChoice) await store.saveState({ ...state, pendingChoice: { ...state.pendingChoice, dismissed: true } })
+      return status()
+    }],
+    ['undismiss', 'POST', async () => {
+      const state = await store.state()
+      if (state.pendingChoice) await store.saveState({ ...state, pendingChoice: { ...state.pendingChoice, dismissed: false } })
       return status()
     }],
     ['disconnect', 'POST', async () => {

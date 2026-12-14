@@ -29,7 +29,7 @@ const CSS = `
 .dgs-label{font-size:13px;font-weight:500;line-height:20px}
 .dgs-input{box-sizing:border-box;width:100%;height:34px;padding:0 12px;border:.5px solid var(--dsw-alias-border-l4,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font:inherit;font-size:13px}
 .dgs-input::placeholder{color:var(--dsw-alias-label-tertiary)}
-.dgs-form-actions{display:flex;justify-content:flex-end;gap:8px}
+.dgs-form-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .dgs-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:20px}
 .dgs-list li::before{content:'·';margin-right:6px;color:var(--dsw-alias-label-tertiary)}
 .dgs-group{font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary);margin-top:6px}
@@ -73,6 +73,10 @@ const CSS = `
 .dgs-modal[data-size=large]{width:min(1040px,100%);height:min(720px,calc(100vh - 48px));max-height:none}
 .dgs-modal[data-size=large] .dgs-modal-body{flex:1;padding:0;overflow:hidden}
 .dgs-footer-note{margin-right:auto}
+.dgs-preview-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;height:100%;padding:24px;text-align:center}
+.dgs-inline-notice{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.dgs-card-repo .dgs-a{color:inherit;text-decoration:underline;text-decoration-color:var(--dsw-alias-border-l2);text-underline-offset:2px}
+.dgs-detail > div + div{margin-top:2px}
 .dgs-preview{display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr);height:100%;min-height:0}
 .dgs-preview-list{display:flex;flex-direction:column;gap:12px;min-height:0;padding:12px 8px 16px 16px;overflow-y:auto;border-right:.5px solid var(--dsw-alias-border-l2)}
 .dgs-preview-group{display:flex;flex-direction:column;gap:2px}

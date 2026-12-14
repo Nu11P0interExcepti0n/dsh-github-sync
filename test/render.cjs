@@ -33,7 +33,7 @@ const inv = {
   secrets: [{ name: 'DEEPSEEK_API_KEY', env: false, excluded: false }, { name: 'CC_SWITCH_DSH_PROXY_KEY', env: false, excluded: false }, { name: 'MAGPIE_GATEWAY_KEY', env: true, excluded: true }],
   skills: [], linkedSkills: Array.from({ length: 100 }, (_, i) => `s${i}`),
   plugins: [{ name: 'dsh-context', title: { en: 'dsh-context' }, enabled: true }, { name: '@deepseek-ai/dsh-cua-bundle', title: { en: 'Computer Use', zh: '电脑操作' }, enabled: true, official: true }],
-  localPlugins: [{ name: '@local/dsh-screenshot', title: { en: 'Screenshot', zh: '截图' }, enabled: true }],
+  localPlugins: [{ name: '@local/dsh-screenshot', title: { en: 'Screenshot', zh: '截图' }, enabled: true, via: 'git', url: 'https://github.com/Nu11P0interExcepti0n/dsh-screenshot.git', unpushed: 0, dirty: false }, { name: '@local/notes', title: { en: 'notes' }, enabled: true, via: 'files', url: null, unpushed: null, dirty: false }],
 }
 const base = { version: 2, connected: true, login: 'me', repo: { owner: 'me', name: 'dsh-backup', branch: 'main' }, hasPassphrase: true,
   settings: { interval: 15, mode: 'two-way', categories: { settings: true, secrets: true, skills: true, plugins: true }, excludeSecrets: ['MAGPIE_GATEWAY_KEY'], backupInterval: 1440, backupKeep: 30 },
@@ -45,6 +45,9 @@ show('新电脑：已有备份待选择', { ...base, lastSync: null, pendingChoi
 show('冲突', { ...base, conflicts: [{ kind: 'agents', name: 'AGENTS.md', count: 1 }] }, inv)
 show('同步失败', { ...base, lastResult: { ok: false, kind: 'sync', at: ago(2), error: { code: 'network', message: 'fetch failed' } } }, inv)
 show('正在同步', { ...base, running: 'sync' }, null)
+show('稍后处理', { ...base, lastSync: null, pendingChoice: { updatedAt: ago(90), updatedBy: 'MacBook-Pro', dismissed: true } }, inv)
+show('无口令', { ...base, hasPassphrase: false }, inv)
+show('备份失败', { ...base, backupError: { ok: false, kind: 'backup', at: ago(30), error: { code: 'failed', message: 'EACCES: permission denied' } } }, inv)
 if (missing.size) { console.log('\nMISSING KEYS:', [...missing].join(', ')); process.exitCode = 1 }
 const zh = Object.keys(dicts.zh), en = Object.keys(dicts.en)
 console.log('\nkeys zh/en:', zh.length, en.length, '| zh-only:', zh.filter(k => !en.includes(k)).join(',') || 'none', '| en-only:', en.filter(k => !zh.includes(k)).join(',') || 'none')
