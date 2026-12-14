@@ -32,7 +32,7 @@ window.__ModuleLoader__.load({
         autoHint: '{every}备份到本机并同步 GitHub，内容没变就跳过；本机改动约 1 分钟内也会自动上传。',
         autoHintLocal: '{every}备份到本机，内容没变就跳过。连上 GitHub 后同一时间也会同步。',
         autoOffHint: '只在点“立即同步”或“立即备份”时进行。',
-        versionsMore: '再显示 {n} 份',
+        versionsMore: '再显示 {n} 份（共剩 {left} 份）',
         ago: { now: '刚刚', minutes: '{n} 分钟前', hours: '{n} 小时前' },
         in: { soon: '即将', minutes: '{n} 分钟后', hours: '{n} 小时后' },
         andMore: ' 等 {n} 项',
@@ -41,7 +41,8 @@ window.__ModuleLoader__.load({
         viewDiff: '查看差异',
         modeTwoWayHint: '本机改动上传，其他电脑的改动也拉到本机。',
         modeUploadHint: 'GitHub 会改成和本机一致，其他电脑上传的改动会被覆盖；GitHub 上的改动只在“从 GitHub 恢复”时应用。适合只在这台电脑上改设置。',
-        whatToSyncNote: '只影响 GitHub 同步；本机备份总是完整的',
+        whatToSyncNote: '只影响 GitHub 同步；本机备份总是全部内容',
+        whatToSyncNoteNoPass: '只影响 GitHub 同步；本机备份总是全部内容，但设置口令前不含 API Key',
         notSynced: '不会同步：会话记录、附件、缓存和登录状态。',
         inv: {
           none: '本机还没有',
@@ -55,7 +56,7 @@ window.__ModuleLoader__.load({
           localFiles: '{name}：没有 Git 远程，同步源码',
         },
         localNote: '不需要 GitHub',
-        backupKeepHint: '只针对本机备份，每份只有几 KB；GitHub 上始终只保留最新一份。',
+        backupKeepHint: '只针对本机备份；GitHub 上始终只保留最新一份。',
         copies: '{n} 份',
         backupUnchanged: '内容和最近一份备份相同，已更新备份时间。',
         backupDone: '已备份。',
@@ -64,7 +65,7 @@ window.__ModuleLoader__.load({
         passSetHint: '已设置。API Key 用它加密，其他电脑要用同一个口令。',
         passCurrent: '当前口令',
         passChanged: '口令已更换，GitHub 上的 API Key 已用新口令重新加密。其他电脑下次同步时要输入新口令。',
-        passChangeWarn: '更换后 GitHub 上的 API Key 会用新口令重新加密，其他电脑需要改用新口令。口令不会上传，忘了就无法解开已备份的 API Key。',
+        passChangeWarn: '更换后 GitHub 上的 API Key 会用新口令重新加密，其他电脑需要改用新口令；之前的本机版本和导出文件仍要用旧口令打开。口令不会上传，忘了就无法解开已备份的 API Key。',
         changePass: '更改…',
         setPass: '设置…',
         passNew: '新口令',
@@ -84,7 +85,7 @@ window.__ModuleLoader__.load({
         tokenLink: '去 GitHub 新建令牌',
         tokenSaved: '已保存的令牌（留空则不更换）',
         repoLabel: '仓库',
-        repoHint: '留空会使用并自动创建私有仓库 {login}/dsh-backup。',
+        repoHint: '留空会使用并自动创建你账号下的私有仓库 dsh-backup。',
         repoPlaceholder: 'owner/dsh-backup',
         passLabel: '同步口令',
         passHint: '新口令至少 8 个字符；连接已有备份时，填那份备份的口令。API Key 用它加密后才上传或导出，口令本身不会上传，忘了就无法解开已备份的 Key。',
@@ -158,6 +159,7 @@ window.__ModuleLoader__.load({
         importPlugins: '会安装或启用：{names}',
         importSafety: '设置和技能会替换成备份里的版本；插件和 API Key 只会补充，不会删除。导入前会先自动备份本机。',
         archiveLocked: '这个备份已加密，请输入导出时使用的同步口令。',
+        versionLocked: '这个版本用以前的同步口令加密（更换口令之前做的），请输入那个口令。',
         unlock: '解锁',
         reading: '正在读取备份…',
         every: { 0: '不自动', 15: '每 15 分钟', 60: '每小时', 1440: '每天' },
@@ -173,7 +175,7 @@ window.__ModuleLoader__.load({
         versionRestoreBody: '备份时间 {meta}。选择要恢复的内容：',
         restoreAction2: '恢复',
         backupNow: '立即备份',
-        reason: { auto: '自动备份', manual: '手动备份', 'before-sync': '同步前自动备份', 'before-import': '导入前自动备份' },
+        reason: { auto: '自动备份', manual: '手动备份', 'before-sync': '同步前自动备份', 'before-import': '导入前自动备份', 'before-restore': '恢复版本前自动备份' },
         foundBackupBody: '{repo} 里有 {time} 从 {host} 上传的备份。新电脑选“从 GitHub 恢复”；本机也有要保留的设置时选“合并”：只在一边有的内容两边都保留，两边不同的内容会列出来让你选用哪一边。',
         foundBackupBodyBare: '{repo} 里已有备份。新电脑选“从 GitHub 恢复”；本机也有要保留的设置时选“合并”：只在一边有的内容两边都保留，两边不同的内容会列出来让你选用哪一边。',
         offerNoPass: '没有填同步口令，这次不会恢复 API Key。需要的话先点“编辑”填入口令。',
@@ -270,7 +272,7 @@ window.__ModuleLoader__.load({
         autoHint: '{every}: back up here and sync with GitHub, skipped when nothing changed; changes here also upload within about a minute.',
         autoHintLocal: '{every}: back up here, skipped when nothing changed. Once GitHub is connected, it syncs at the same time.',
         autoOffHint: 'Runs only when you choose Sync now or Back up now.',
-        versionsMore: 'Show {n} more',
+        versionsMore: 'Show {n} more ({left} left)',
         ago: { now: 'just now', minutes: '{n} min ago', hours: '{n} h ago' },
         in: { soon: 'soon', minutes: 'in {n} min', hours: 'in {n} h' },
         andMore: ' and {n} in all',
@@ -280,6 +282,7 @@ window.__ModuleLoader__.load({
         modeTwoWayHint: 'Uploads changes made here and brings in changes from other computers.',
         modeUploadHint: 'GitHub is made to match this computer, replacing changes other computers uploaded; GitHub\'s changes apply only when you restore. Suits changing settings on this computer only.',
         whatToSyncNote: 'Applies to GitHub sync; local backups always hold everything',
+        whatToSyncNoteNoPass: 'Applies to GitHub sync; local backups hold everything except API keys until a passphrase is set',
         notSynced: 'Not synced: sessions, attachments, caches and sign-ins.',
         inv: {
           none: 'Nothing on this computer yet',
@@ -293,7 +296,7 @@ window.__ModuleLoader__.load({
           localFiles: '{name}: no Git remote, source is synced',
         },
         localNote: 'No GitHub needed',
-        backupKeepHint: 'Local backups only, a few kilobytes each; GitHub always keeps just the latest.',
+        backupKeepHint: 'Local backups only; GitHub always keeps just the latest.',
         copies: '{n}',
         backupUnchanged: 'Nothing changed since the latest backup; its time was updated.',
         backupDone: 'Backed up.',
@@ -302,7 +305,7 @@ window.__ModuleLoader__.load({
         passSetHint: 'Set. API keys are encrypted with it; other computers need the same passphrase.',
         passCurrent: 'Current passphrase',
         passChanged: 'Passphrase changed; API keys on GitHub were re-encrypted with it. Other computers need the new one at their next sync.',
-        passChangeWarn: 'API keys on GitHub are re-encrypted with the new passphrase, so other computers need it too. It is never uploaded; without it, backed-up API keys cannot be decrypted.',
+        passChangeWarn: 'API keys on GitHub are re-encrypted with the new passphrase, so other computers need it too; earlier local versions and exported files still open with the old one. It is never uploaded; without it, backed-up API keys cannot be decrypted.',
         changePass: 'Change…',
         setPass: 'Set…',
         passNew: 'New passphrase',
@@ -322,7 +325,7 @@ window.__ModuleLoader__.load({
         tokenLink: 'Create a token on GitHub',
         tokenSaved: 'Saved token (leave empty to keep it)',
         repoLabel: 'Repository',
-        repoHint: 'Leave empty to use, and create, the private repository {login}/dsh-backup.',
+        repoHint: 'Leave empty to use, and create, the private repository dsh-backup in your account.',
         repoPlaceholder: 'owner/dsh-backup',
         passLabel: 'Sync passphrase',
         passHint: 'A new passphrase has at least 8 characters; for an existing backup, enter that backup\'s passphrase. API keys are encrypted with it before upload or export; it is never uploaded, and without it backed-up keys cannot be decrypted.',
@@ -396,6 +399,7 @@ window.__ModuleLoader__.load({
         importPlugins: 'Installs or enables: {names}',
         importSafety: 'Settings and skills are replaced with the backup\'s versions; plugins and API keys are only added, never removed. This computer is backed up first.',
         archiveLocked: 'This backup is encrypted. Enter the sync passphrase it was exported with.',
+        versionLocked: 'This version is encrypted with an earlier sync passphrase (from before a change). Enter that one.',
         unlock: 'Unlock',
         reading: 'Reading the backup…',
         every: { 0: 'Never', 15: 'Every 15 min', 60: 'Hourly', 1440: 'Daily' },
@@ -411,7 +415,7 @@ window.__ModuleLoader__.load({
         versionRestoreBody: 'Backed up {meta}. Choose what to restore:',
         restoreAction2: 'Restore',
         backupNow: 'Back up now',
-        reason: { auto: 'Automatic backup', manual: 'Manual backup', 'before-sync': 'Before a sync', 'before-import': 'Before an import' },
+        reason: { auto: 'Automatic backup', manual: 'Manual backup', 'before-sync': 'Before a sync', 'before-import': 'Before an import', 'before-restore': 'Before restoring a version' },
         foundBackupBody: '{repo} holds a backup uploaded from {host} on {time}. On a new computer, choose Restore from GitHub. To keep this computer\'s settings too, choose Merge: items only one side has are kept on both, and items that differ are listed for you to pick a side.',
         foundBackupBodyBare: '{repo} already holds a backup. On a new computer, choose Restore from GitHub. To keep this computer\'s settings too, choose Merge: items only one side has are kept on both, and items that differ are listed for you to pick a side.',
         offerNoPass: 'No sync passphrase was entered, so API keys will not be restored. Choose Edit to add it first.',
@@ -635,7 +639,10 @@ window.__ModuleLoader__.load({
     .dgs-section-body > .dgs-row:has(+ .dgs-versions-wrap){border-bottom:none;padding-bottom:8px}
     .dgs-versions-more{padding:6px 0 0;margin-left:-10px}
     @media (prefers-reduced-motion:reduce){.dgs-chevron{transition:none}}
-    .dgs-row[data-stack] > .dgs-actions{justify-content:flex-start;margin-left:-10px}
+    .dgs-row[data-stack] > .dgs-actions{justify-content:flex-start}
+    .dgs-row[data-stack] > .dgs-actions > .dgs-link:first-child{margin-left:-10px}
+    .dgs-row[data-stack] > .dgs-actions > .dgs-panel,.dgs-row[data-stack] > .dgs-actions > .dgs-confirm{flex:1;min-width:0}
+    .dgs-card-error{color:var(--dsw-alias-state-error-primary)}
     .dgs-alert{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);font-size:13px;line-height:20px}
     .dgs-alert[data-tone=warn]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent)}
     .dgs-alert[data-tone=error]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)}
@@ -882,9 +889,9 @@ window.__ModuleLoader__.load({
     const CATEGORY_IDS = ['settings', 'secrets', 'skills', 'plugins']
     
     /** One settings row: title, description, an optional detail line under it, and controls on the right. */
-    function Row({ title, desc, descState, detail, strong, stack, live, children }) {
+    function Row({ id, title, desc, descState, detail, strong, stack, live, children }) {
       const empty = value => value === undefined || value === null || value === '' || value === false
-      return h('div', { className: 'dgs-row', 'data-stack': stack ? '' : undefined },
+      return h('div', { id, className: 'dgs-row', 'data-stack': stack ? '' : undefined },
         h('div', { className: 'dgs-text' },
           h('div', { className: 'dgs-title', 'data-strong': strong ? '' : undefined }, title),
           !empty(desc) && h('div', {
@@ -1221,7 +1228,8 @@ window.__ModuleLoader__.load({
         ? [closeButton(t, onClose, t('ok'))]
         : [closeButton(t, onClose, t('cancel')), h('button', { key: 'go', type: 'button', className: 'dgs-btn', disabled: none || busy, onClick: download },
             busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('exportAction'))]
-      return h(Modal, { title: t('exportTitle'), onClose, footer },
+      // A new key when done remounts the dialog, so its focus moves to OK instead of falling to the page.
+      return h(Modal, { key: done !== null ? 'done' : 'form', title: t('exportTitle'), onClose, footer },
         done !== null
           ? h('p', { className: 'dgs-modal-text', role: 'status' }, t('exportDone', { name: done }))
           : h(React.Fragment, null,
@@ -1281,7 +1289,7 @@ window.__ModuleLoader__.load({
       let body
       if (result !== null) {
         const warnings = Array.isArray(result.warnings) ? result.warnings : []
-        return h(Modal, { title, onClose: () => onClose(result), footer: [closeButton(t, () => onClose(result), t('ok'))] },
+        return h(Modal, { key: 'done', title, onClose: () => onClose(result), footer: [closeButton(t, () => onClose(result), t('ok'))] },
           h('p', { className: 'dgs-modal-text', role: 'status' }, resultSummary(t, result), result.reloadSuggested ? ` ${t('restartHint')}` : ''),
           result.applied?.length > 0 && h('ul', { className: 'dgs-list' }, result.applied.map(item => h('li', { key: `${item.kind}:${item.name}` }, itemText(t, item)))),
           warnings.length > 0 && h(React.Fragment, null,
@@ -1292,7 +1300,7 @@ window.__ModuleLoader__.load({
       if (info === null && error === null) body = h('p', { className: 'dgs-modal-text' }, h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('reading'))
       else if (info?.needsPassphrase) {
         body = h('form', { className: 'dgs-field', onSubmit: (e) => { e.preventDefault(); void describe(passphrase) } },
-          h('p', { className: 'dgs-modal-text' }, t('archiveLocked')),
+          h('p', { className: 'dgs-modal-text' }, t(source.kind === 'file' ? 'archiveLocked' : 'versionLocked')),
           h('label', { className: 'dgs-label', htmlFor: passId }, t('passLabel')),
           h('input', { id: passId, className: 'dgs-input', type: 'password', value: passphrase, autoFocus: true, onChange: e => setPassphrase(e.target.value) }))
       } else if (info !== null && choice !== null) {
@@ -1305,13 +1313,14 @@ window.__ModuleLoader__.load({
       }
       const canApply = info !== null && !info.needsPassphrase && choice !== null && CATEGORY_IDS.some(id => choice[id])
       const footer = [
-        closeButton(t, () => onClose(null), t('cancel')),
+        // While it runs, Cancel cannot drop a result the user would then never see.
+        h('button', { key: 'cancel', type: 'button', className: 'dgs-link', onClick: () => onClose(null), disabled: busy, 'data-autofocus': '' }, t('cancel')),
         info?.needsPassphrase
           ? h('button', { key: 'unlock', type: 'button', className: 'dgs-btn', disabled: passphrase === '', onClick: () => describe(passphrase) }, t('unlock'))
           : h('button', { key: 'apply', type: 'button', className: 'dgs-btn', disabled: !canApply || busy, onClick: apply },
             busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), source.kind === 'file' ? t('importAction') : t('restoreAction2')),
       ]
-      return h(Modal, { title, onClose: () => { if (!busy) onClose(null) }, footer },
+      return h(Modal, { key: 'form', title, onClose: () => { if (!busy) onClose(null) }, footer },
         body, error !== null && h('p', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error)))
     }
     
@@ -1395,16 +1404,17 @@ window.__ModuleLoader__.load({
       // Repository link, then the detail, joined by one separator only when both are present.
       const detailLine = []
       if (status.connected) detailLine.push(h('span', { key: 'repo', className: 'dgs-card-repo' }, h(RepoLink, { repo: status.repo })))
+      const errorDetail = tone === 'error' && detail ? h('span', { key: 'err', className: 'dgs-card-error' }, detail) : detail
       if (detail) {
         if (detailLine.length > 0) detailLine.push(' · ')
-        detailLine.push(detail)
+        detailLine.push(errorDetail)
       }
       return h('div', { className: 'dgs-card', 'data-tone': tone },
         h('div', { className: 'dgs-card-main' },
           h('span', { className: 'dgs-dot', 'data-tone': tone, 'aria-hidden': true }),
           h('div', { className: 'dgs-text' },
             h('div', { className: 'dgs-card-title' }, headline),
-            h('div', { className: 'dgs-desc', 'data-error': tone === 'error' ? '' : undefined }, detailLine)),
+            h('div', { className: 'dgs-desc' }, detailLine)),
           h('div', { className: 'dgs-actions' }, status.connected
             ? [
                 // Same label and width while running; the spinner says it is busy.
@@ -1495,13 +1505,13 @@ window.__ModuleLoader__.load({
       }
       const desc = saved ?? (changing ? t('passSetHint') : t('passMissing'))
       if (!open) {
-        return h(Row, { title: t('passLabel'), desc },
+        return h(Row, { id: 'dgs-passphrase', title: t('passLabel'), desc },
           h(LinkButton, { onClick: () => { setSaved(null); setOpen(true) }, disabled }, changing ? t('changePass') : t('setPass')))
       }
       const field = (id, label, value, set, autoFocus) => h('div', { className: 'dgs-field' },
         h('label', { className: 'dgs-label', htmlFor: id }, label),
         h('input', { id, className: 'dgs-input', type: 'password', autoComplete: id === ids.current ? 'current-password' : 'new-password', value, autoFocus, onChange: e => set(e.target.value) }))
-      return h(Row, { title: t('passLabel'), desc: changing ? t('passChangeWarn') : t('passWarn'), stack: true },
+      return h(Row, { id: 'dgs-passphrase', title: t('passLabel'), desc: changing ? t('passChangeWarn') : t('passWarn'), stack: true },
         h('form', { className: 'dgs-panel', onSubmit: submit, onKeyDown: (e) => { if (e.key === 'Escape' && !saving) { e.stopPropagation(); close() } } },
           changing && field(ids.current, t('passCurrent'), current, setCurrent, true),
           field(ids.first, t('passNew'), first, setFirst, !changing),
@@ -1543,7 +1553,7 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dgs-desc' }, `${t(`reason.${entry.reason}`)} · ${formatSize(entry.size)}`)),
             h(LinkButton, { onClick: () => onRestore(entry.name) }, t('restoreAction'))))),
           backups.length > shown && h('div', { className: 'dgs-versions-more' },
-            h(LinkButton, { onClick: () => setShown(shown + VERSIONS_PAGE * 3) }, t('versionsMore', { n: backups.length - shown })))))
+            h(LinkButton, { onClick: () => setShown(shown + VERSIONS_PAGE * 3) }, t('versionsMore', { n: Math.min(VERSIONS_PAGE * 3, backups.length - shown), left: backups.length - shown })))))
     }
 
     // Fragment of client.js: the Sync & backup settings page.
@@ -1590,9 +1600,17 @@ window.__ModuleLoader__.load({
         statusStore.set(await api('disconnect'))
       })
       const backupNow = guard(async () => {
-        const result = await api('backup')
-        statusStore.set(result.status)
-        setBackupNote(result.unchanged ? t('backupUnchanged') : t('backupDone'))
+        // Busy at once, then a short note that clears itself so the count shows again.
+        statusStore.set({ ...status, running: 'backup' })
+        try {
+          const result = await api('backup')
+          statusStore.set(result.status)
+          setBackupNote(result.unchanged ? t('backupUnchanged') : t('backupDone'))
+          setTimeout(() => setBackupNote(null), 6000)
+        } catch (error) {
+          await statusStore.refresh()
+          throw error
+        }
       })
       const openPassphrase = () => {
         setPassOpen(true)
@@ -1681,7 +1699,7 @@ window.__ModuleLoader__.load({
             ? h(InlineConfirm, { t, text: t('restoreConfirm'), confirmLabel: t('restoreAction2'), onConfirm: operate('restore'), onCancel: () => setConfirming(null) })
             : h(LinkButton, { onClick: () => setConfirming('restore'), disabled: running !== null }, t('restoreAction'))))
     
-      const whatSection = h(Section, { title: t('whatToSync'), aside: h('span', { className: 'dgs-section-note' }, t('whatToSyncNote')) },
+      const whatSection = h(Section, { title: t('whatToSync'), aside: h('span', { className: 'dgs-section-note' }, t(status.hasPassphrase ? 'whatToSyncNote' : 'whatToSyncNoteNoPass')) },
         CATEGORY_IDS.map(id => h(CategoryRow, {
           key: id, t, id, inv, status, on: s.categories[id] === true, disabled: busy,
           onChange: on => save({ categories: { [id]: on } }), onSetPass: openPassphrase,
@@ -1707,7 +1725,7 @@ window.__ModuleLoader__.load({
         ]))
     
       const advancedSection = h(Section, { title: t('section.advanced') },
-        h('div', { id: 'dgs-passphrase' }, h(PassphraseRow, { t, status, disabled: busy, open: passOpen, setOpen: setPassOpen })),
+        h(PassphraseRow, { t, status, disabled: busy, open: passOpen, setOpen: setPassOpen }),
         connected && h(Row, { title: t('disconnect'), desc: t('disconnectHint'), stack: confirming === 'disconnect' },
           confirming === 'disconnect'
             ? h(InlineConfirm, { t, text: t('disconnectConfirm'), danger: true, confirmLabel: t('disconnect'), onConfirm: disconnect, onCancel: () => setConfirming(null) })

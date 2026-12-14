@@ -69,16 +69,17 @@ function StatusCard({ t, status, busy, running, onSync, onEdit, onConnect, editi
   // Repository link, then the detail, joined by one separator only when both are present.
   const detailLine = []
   if (status.connected) detailLine.push(h('span', { key: 'repo', className: 'dgs-card-repo' }, h(RepoLink, { repo: status.repo })))
+  const errorDetail = tone === 'error' && detail ? h('span', { key: 'err', className: 'dgs-card-error' }, detail) : detail
   if (detail) {
     if (detailLine.length > 0) detailLine.push(' · ')
-    detailLine.push(detail)
+    detailLine.push(errorDetail)
   }
   return h('div', { className: 'dgs-card', 'data-tone': tone },
     h('div', { className: 'dgs-card-main' },
       h('span', { className: 'dgs-dot', 'data-tone': tone, 'aria-hidden': true }),
       h('div', { className: 'dgs-text' },
         h('div', { className: 'dgs-card-title' }, headline),
-        h('div', { className: 'dgs-desc', 'data-error': tone === 'error' ? '' : undefined }, detailLine)),
+        h('div', { className: 'dgs-desc' }, detailLine)),
       h('div', { className: 'dgs-actions' }, status.connected
         ? [
             // Same label and width while running; the spinner says it is busy.
@@ -169,13 +170,13 @@ function PassphraseRow({ t, status, disabled, open, setOpen }) {
   }
   const desc = saved ?? (changing ? t('passSetHint') : t('passMissing'))
   if (!open) {
-    return h(Row, { title: t('passLabel'), desc },
+    return h(Row, { id: 'dgs-passphrase', title: t('passLabel'), desc },
       h(LinkButton, { onClick: () => { setSaved(null); setOpen(true) }, disabled }, changing ? t('changePass') : t('setPass')))
   }
   const field = (id, label, value, set, autoFocus) => h('div', { className: 'dgs-field' },
     h('label', { className: 'dgs-label', htmlFor: id }, label),
     h('input', { id, className: 'dgs-input', type: 'password', autoComplete: id === ids.current ? 'current-password' : 'new-password', value, autoFocus, onChange: e => set(e.target.value) }))
-  return h(Row, { title: t('passLabel'), desc: changing ? t('passChangeWarn') : t('passWarn'), stack: true },
+  return h(Row, { id: 'dgs-passphrase', title: t('passLabel'), desc: changing ? t('passChangeWarn') : t('passWarn'), stack: true },
     h('form', { className: 'dgs-panel', onSubmit: submit, onKeyDown: (e) => { if (e.key === 'Escape' && !saving) { e.stopPropagation(); close() } } },
       changing && field(ids.current, t('passCurrent'), current, setCurrent, true),
       field(ids.first, t('passNew'), first, setFirst, !changing),
@@ -217,5 +218,5 @@ function VersionsRow({ t, backups, desc, descState, running, onBackup, onRestore
           h('div', { className: 'dgs-desc' }, `${t(`reason.${entry.reason}`)} · ${formatSize(entry.size)}`)),
         h(LinkButton, { onClick: () => onRestore(entry.name) }, t('restoreAction'))))),
       backups.length > shown && h('div', { className: 'dgs-versions-more' },
-        h(LinkButton, { onClick: () => setShown(shown + VERSIONS_PAGE * 3) }, t('versionsMore', { n: backups.length - shown })))))
+        h(LinkButton, { onClick: () => setShown(shown + VERSIONS_PAGE * 3) }, t('versionsMore', { n: Math.min(VERSIONS_PAGE * 3, backups.length - shown), left: backups.length - shown })))))
 }

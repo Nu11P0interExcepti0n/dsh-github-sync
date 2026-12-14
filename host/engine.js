@@ -259,7 +259,7 @@ export class SyncEngine {
   /** Import a file or restore a local version: back up first, then write the archive's items. */
   async applyArchiveRun({ body, categories, label }) {
     const settings = await this.store.settings()
-    const backupName = await this.backupBeforeChange(settings, 'before-import')
+    const backupName = await this.backupBeforeChange(settings, label === 'file' ? 'before-import' : 'before-restore')
     const env = this.env(settings, categories)
     const { warnings, applied } = await applyArchive(this, { body, env, categories })
     const result = {

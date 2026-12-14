@@ -42,9 +42,17 @@ function SyncSection({ t }) {
     statusStore.set(await api('disconnect'))
   })
   const backupNow = guard(async () => {
-    const result = await api('backup')
-    statusStore.set(result.status)
-    setBackupNote(result.unchanged ? t('backupUnchanged') : t('backupDone'))
+    // Busy at once, then a short note that clears itself so the count shows again.
+    statusStore.set({ ...status, running: 'backup' })
+    try {
+      const result = await api('backup')
+      statusStore.set(result.status)
+      setBackupNote(result.unchanged ? t('backupUnchanged') : t('backupDone'))
+      setTimeout(() => setBackupNote(null), 6000)
+    } catch (error) {
+      await statusStore.refresh()
+      throw error
+    }
   })
   const openPassphrase = () => {
     setPassOpen(true)
@@ -133,7 +141,7 @@ function SyncSection({ t }) {
         ? h(InlineConfirm, { t, text: t('restoreConfirm'), confirmLabel: t('restoreAction2'), onConfirm: operate('restore'), onCancel: () => setConfirming(null) })
         : h(LinkButton, { onClick: () => setConfirming('restore'), disabled: running !== null }, t('restoreAction'))))
 
-  const whatSection = h(Section, { title: t('whatToSync'), aside: h('span', { className: 'dgs-section-note' }, t('whatToSyncNote')) },
+  const whatSection = h(Section, { title: t('whatToSync'), aside: h('span', { className: 'dgs-section-note' }, t(status.hasPassphrase ? 'whatToSyncNote' : 'whatToSyncNoteNoPass')) },
     CATEGORY_IDS.map(id => h(CategoryRow, {
       key: id, t, id, inv, status, on: s.categories[id] === true, disabled: busy,
       onChange: on => save({ categories: { [id]: on } }), onSetPass: openPassphrase,
@@ -159,7 +167,7 @@ function SyncSection({ t }) {
     ]))
 
   const advancedSection = h(Section, { title: t('section.advanced') },
-    h('div', { id: 'dgs-passphrase' }, h(PassphraseRow, { t, status, disabled: busy, open: passOpen, setOpen: setPassOpen })),
+    h(PassphraseRow, { t, status, disabled: busy, open: passOpen, setOpen: setPassOpen }),
     connected && h(Row, { title: t('disconnect'), desc: t('disconnectHint'), stack: confirming === 'disconnect' },
       confirming === 'disconnect'
         ? h(InlineConfirm, { t, text: t('disconnectConfirm'), danger: true, confirmLabel: t('disconnect'), onConfirm: disconnect, onCancel: () => setConfirming(null) })

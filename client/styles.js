@@ -142,7 +142,10 @@ const CSS = `
 .dgs-section-body > .dgs-row:has(+ .dgs-versions-wrap){border-bottom:none;padding-bottom:8px}
 .dgs-versions-more{padding:6px 0 0;margin-left:-10px}
 @media (prefers-reduced-motion:reduce){.dgs-chevron{transition:none}}
-.dgs-row[data-stack] > .dgs-actions{justify-content:flex-start;margin-left:-10px}
+.dgs-row[data-stack] > .dgs-actions{justify-content:flex-start}
+.dgs-row[data-stack] > .dgs-actions > .dgs-link:first-child{margin-left:-10px}
+.dgs-row[data-stack] > .dgs-actions > .dgs-panel,.dgs-row[data-stack] > .dgs-actions > .dgs-confirm{flex:1;min-width:0}
+.dgs-card-error{color:var(--dsw-alias-state-error-primary)}
 .dgs-alert{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);font-size:13px;line-height:20px}
 .dgs-alert[data-tone=warn]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent)}
 .dgs-alert[data-tone=error]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)}

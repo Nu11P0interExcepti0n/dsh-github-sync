@@ -55,7 +55,7 @@ API Key 用 AES-256-GCM 加密，密钥由同步口令经 scrypt（N=32768, r=8,
 
 ```sh
 node test/sync.test.mjs && node test/v2.test.mjs && node test/diff.test.mjs \
-  && node test/local-plugins.test.mjs && node test/passphrase.test.mjs
+  && node test/local-plugins.test.mjs && node test/passphrase.test.mjs && node test/review.test.mjs
 node test/render.cjs zh   # 把页面各状态渲染成文字检查
 ```
 

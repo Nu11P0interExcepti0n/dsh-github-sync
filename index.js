@@ -80,11 +80,16 @@ export function apply(ctx, config = {}) {
     return engine
   })
 
-  let lastAttempt = 0
   async function run(kind, input) {
     const current = await ready
-    if (kind === 'sync' || kind === 'merge' || kind === 'restore' || kind === 'resolve') lastAttempt = Date.now()
     return current.run(kind, input)
+  }
+  /** When the schedule runs next: the last scheduled run plus the interval, or now when none ran yet. */
+  function nextScheduled(settings, state) {
+    if (settings.interval === 0) return null
+    const last = Date.parse(state.lastScheduled ?? state.lastBackupCheck ?? state.lastBackup ?? '')
+    const at = Number.isFinite(last) ? last + settings.interval * 60_000 : Date.now()
+    return new Date(Math.max(at, Date.now())).toISOString()
   }
   /** Start an operation in the background; its outcome lands in the saved state. */
   async function start(kind, input) {
@@ -119,11 +124,8 @@ export function apply(ctx, config = {}) {
       backups: backups.slice(0, 100),
       lastBackup: state.lastBackup ?? null,
       backupError: state.backupError ?? null,
-      // The next scheduled run: GitHub's when connected, else the next local backup.
-      nextCheckAt: settings.interval === 0 ? null
-        : connected && state.pendingChoice === undefined && lastAttempt > 0 ? new Date(lastAttempt + settings.interval * 60_000).toISOString()
-          : !connected && (state.lastBackupCheck ?? state.lastBackup) ? new Date(Date.parse(state.lastBackupCheck ?? state.lastBackup) + settings.interval * 60_000).toISOString()
-            : null,
+      // The next scheduled backup-and-sync, from the one clock the timer uses.
+      nextCheckAt: nextScheduled(settings, state),
       canChooseFolder: ctx.get('directoryPicker')?.capability?.().kind === 'native',
     }
   }
@@ -263,11 +265,14 @@ export function apply(ctx, config = {}) {
       const input = await readBody(request)
       const document = readHeader(await current.localBackups(await store.settings()).read(String(input.name ?? '')))
       const secrets = await store.secrets()
-      const passphrase = typeof input.passphrase === 'string' && input.passphrase !== '' ? input.passphrase : secrets.passphrase
+      const typed = typeof input.passphrase === 'string' && input.passphrase !== ''
+      const passphrase = typed ? input.passphrase : secrets.passphrase
       try {
         return { ...describeArchive(document, await openArchive(document, passphrase)), needsPassphrase: false }
       } catch (error) {
-        if (error?.code === 'archive-passphrase' || error?.code === 'wrong-passphrase') return { ...describeArchive(document, undefined), needsPassphrase: true }
+        const locked = error?.code === 'archive-passphrase' || error?.code === 'wrong-passphrase'
+        // The saved passphrase did not open it (an older one, before a change): ask. A typed one that fails is an error.
+        if (locked && !typed) return { ...describeArchive(document, undefined), needsPassphrase: true }
         throw error
       }
     }],
@@ -321,14 +326,26 @@ export function apply(ctx, config = {}) {
   }, 'github-sync: backup folder migration')
 
   /**
-   * Every 20 s, once the startup delay has passed. One schedule (`interval`) drives both:
-   * - when it is due: a local backup (skipped when nothing changed), then, when connected,
-   *   a GitHub sync that brings in other computers' changes;
-   * - between ticks, a local edit that stayed unchanged for one more check uploads to GitHub
-   *   within about a minute.
+   * Every 20 s, once the startup delay has passed. One schedule (`interval`) with one clock
+   * (`state.lastScheduled`) drives both:
+   * - when it is due: a local backup (skipped when nothing changed), then, when connected, a
+   *   GitHub sync that brings in other computers' changes; the clock moves once for the pair;
+   * - between due times, a local edit that stayed unchanged for one more check uploads to
+   *   GitHub within about a minute; that upload does not move the clock.
    */
   let syncedPrint
   let seenPrint
+  const canSync = async (settings, state) => {
+    if (settings.repo === null || state.pendingChoice !== undefined) return false
+    const secrets = await store.secrets()
+    return typeof secrets.token === 'string' && secrets.token !== ''
+  }
+  const syncAndRebase = async (current) => {
+    await run('sync').catch(() => {})
+    // What the sync itself wrote is the new baseline, so a pull does not trigger another sync.
+    syncedPrint = await fingerprint(current.env(await store.settings()))
+    seenPrint = syncedPrint
+  }
   ctx.effect(() => {
     let stopped = false
     const startedAt = Date.now()
@@ -338,26 +355,20 @@ export function apply(ctx, config = {}) {
       const settings = await store.settings()
       if (settings.interval === 0) return
       const state = await store.state()
-      const every = settings.interval * 60_000
-      const lastBackup = Date.parse(state.lastBackupCheck ?? state.lastBackup ?? '') || 0
-      if (Date.now() - lastBackup >= every) {
+      const last = Date.parse(state.lastScheduled ?? state.lastBackupCheck ?? state.lastBackup ?? '') || 0
+      if (Date.now() - last >= settings.interval * 60_000) {
+        await store.saveState({ ...state, lastScheduled: new Date().toISOString() })
         await run('backup', { reason: 'auto' }).catch(error => ctx.logger?.warn?.('github-sync: automatic backup failed', error))
+        // A backup made on another computer waits for Restore or Merge; automatic sync never decides that.
+        if (await canSync(settings, await store.state())) await syncAndRebase(current)
         return
       }
-      if (settings.repo === null) return
-      // A backup made on another computer waits for Restore or Merge; automatic sync never decides that.
-      if (state.pendingChoice !== undefined) return
-      const secrets = await store.secrets()
-      if (typeof secrets.token !== 'string' || secrets.token === '') return
+      if (!await canSync(settings, state)) return
       const print = await fingerprint(current.env(settings))
-      const due = lastAttempt === 0 || Date.now() - lastAttempt >= every
       const changed = syncedPrint !== undefined && print !== syncedPrint && print === seenPrint
+      if (syncedPrint === undefined) syncedPrint = print
       seenPrint = print
-      if (!due && !changed) return
-      await run('sync').catch(() => {})
-      // What the sync itself wrote is the new baseline, so a pull does not trigger another sync.
-      syncedPrint = await fingerprint(current.env(await store.settings()))
-      seenPrint = syncedPrint
+      if (changed) await syncAndRebase(current)
     }
     const timer = setInterval(() => {
       if (stopped || Date.now() - startedAt < options.startupDelayMs) return

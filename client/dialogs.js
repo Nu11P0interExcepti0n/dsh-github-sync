@@ -45,7 +45,8 @@ function ExportDialog({ t, status, onClose }) {
     ? [closeButton(t, onClose, t('ok'))]
     : [closeButton(t, onClose, t('cancel')), h('button', { key: 'go', type: 'button', className: 'dgs-btn', disabled: none || busy, onClick: download },
         busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('exportAction'))]
-  return h(Modal, { title: t('exportTitle'), onClose, footer },
+  // A new key when done remounts the dialog, so its focus moves to OK instead of falling to the page.
+  return h(Modal, { key: done !== null ? 'done' : 'form', title: t('exportTitle'), onClose, footer },
     done !== null
       ? h('p', { className: 'dgs-modal-text', role: 'status' }, t('exportDone', { name: done }))
       : h(React.Fragment, null,
@@ -105,7 +106,7 @@ function ApplyBackupDialog({ t, source, onClose }) {
   let body
   if (result !== null) {
     const warnings = Array.isArray(result.warnings) ? result.warnings : []
-    return h(Modal, { title, onClose: () => onClose(result), footer: [closeButton(t, () => onClose(result), t('ok'))] },
+    return h(Modal, { key: 'done', title, onClose: () => onClose(result), footer: [closeButton(t, () => onClose(result), t('ok'))] },
       h('p', { className: 'dgs-modal-text', role: 'status' }, resultSummary(t, result), result.reloadSuggested ? ` ${t('restartHint')}` : ''),
       result.applied?.length > 0 && h('ul', { className: 'dgs-list' }, result.applied.map(item => h('li', { key: `${item.kind}:${item.name}` }, itemText(t, item)))),
       warnings.length > 0 && h(React.Fragment, null,
@@ -116,7 +117,7 @@ function ApplyBackupDialog({ t, source, onClose }) {
   if (info === null && error === null) body = h('p', { className: 'dgs-modal-text' }, h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('reading'))
   else if (info?.needsPassphrase) {
     body = h('form', { className: 'dgs-field', onSubmit: (e) => { e.preventDefault(); void describe(passphrase) } },
-      h('p', { className: 'dgs-modal-text' }, t('archiveLocked')),
+      h('p', { className: 'dgs-modal-text' }, t(source.kind === 'file' ? 'archiveLocked' : 'versionLocked')),
       h('label', { className: 'dgs-label', htmlFor: passId }, t('passLabel')),
       h('input', { id: passId, className: 'dgs-input', type: 'password', value: passphrase, autoFocus: true, onChange: e => setPassphrase(e.target.value) }))
   } else if (info !== null && choice !== null) {
@@ -129,13 +130,14 @@ function ApplyBackupDialog({ t, source, onClose }) {
   }
   const canApply = info !== null && !info.needsPassphrase && choice !== null && CATEGORY_IDS.some(id => choice[id])
   const footer = [
-    closeButton(t, () => onClose(null), t('cancel')),
+    // While it runs, Cancel cannot drop a result the user would then never see.
+    h('button', { key: 'cancel', type: 'button', className: 'dgs-link', onClick: () => onClose(null), disabled: busy, 'data-autofocus': '' }, t('cancel')),
     info?.needsPassphrase
       ? h('button', { key: 'unlock', type: 'button', className: 'dgs-btn', disabled: passphrase === '', onClick: () => describe(passphrase) }, t('unlock'))
       : h('button', { key: 'apply', type: 'button', className: 'dgs-btn', disabled: !canApply || busy, onClick: apply },
         busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), source.kind === 'file' ? t('importAction') : t('restoreAction2')),
   ]
-  return h(Modal, { title, onClose: () => { if (!busy) onClose(null) }, footer },
+  return h(Modal, { key: 'form', title, onClose: () => { if (!busy) onClose(null) }, footer },
     body, error !== null && h('p', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error)))
 }
 

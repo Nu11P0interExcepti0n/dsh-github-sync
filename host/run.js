@@ -129,6 +129,11 @@ export async function runOnce(engine, kind, options) {
     secretsSkipped: settings.categories.secrets && !categories.secrets,
     reloadSuggested: pulledKeys.some(key => key === PLUGINS_FILE || key.startsWith('profile/') || key.startsWith(LOCAL_PREFIX)),
   }
+  // A routine sync that only repeats notes the user already closed (an unpushed plugin, no
+  // passphrase) stays closed; anything new, a warning, or a pull that needs a reload shows again.
+  result.noteKey = JSON.stringify([notes, result.secretsSkipped])
+  if (kind === 'sync' && warnings.length === 0 && !result.reloadSuggested
+    && state.lastResult?.dismissed === true && state.lastResult.noteKey === result.noteKey) result.dismissed = true
   // Any completed sync settles the choice about a backup made elsewhere; pendingChoice is not carried over.
   await engine.store.saveState({
     ...state, pendingChoice: undefined,

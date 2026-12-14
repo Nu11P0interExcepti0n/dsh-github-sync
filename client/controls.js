@@ -3,9 +3,9 @@ const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new'
 const CATEGORY_IDS = ['settings', 'secrets', 'skills', 'plugins']
 
 /** One settings row: title, description, an optional detail line under it, and controls on the right. */
-function Row({ title, desc, descState, detail, strong, stack, live, children }) {
+function Row({ id, title, desc, descState, detail, strong, stack, live, children }) {
   const empty = value => value === undefined || value === null || value === '' || value === false
-  return h('div', { className: 'dgs-row', 'data-stack': stack ? '' : undefined },
+  return h('div', { id, className: 'dgs-row', 'data-stack': stack ? '' : undefined },
     h('div', { className: 'dgs-text' },
       h('div', { className: 'dgs-title', 'data-strong': strong ? '' : undefined }, title),
       !empty(desc) && h('div', {
