@@ -6,11 +6,12 @@
 
 ## 功能
 
-- **GitHub 同步**：立即同步、预览差异、自动同步（关闭 / 5 分钟 / 15 分钟 / 1 小时），双向同步或只上传，从 GitHub 恢复。本机改动约 1 分钟内自动上传。
+- **一个自动时间**：关闭 / 15 分钟 / 每小时（默认）/ 每天。到点先备份到本机，连上 GitHub 时同时同步；内容没变就跳过。本机改动约 1 分钟内也会自动上传。
+- **GitHub 同步**：立即同步、预览差异、双向同步或只上传、从 GitHub 恢复。GitHub 上始终只保留最新一份。
 - **按类别开关**：设置与模型、API Key、技能、插件，每类下面列出本机实际有哪些内容。
 - **预览看差异**：配置文件逐行显示增删；插件清单显示安装、卸载、换版本；API Key 只说明增改删，不显示值。
 - **两台电脑都改过**：自动同步跳过这些项，等你看完差异再选用哪一边。
-- **本机备份**：自动备份（每小时 / 每天 / 每周，内容没变就不重复备份），保留 10 / 30 / 100 份，版本列表可按类别恢复；导出、导入 `.dshbackup` 文件。
+- **本机备份**：保留 10 / 30 / 100 份（默认 30），版本列表默认收起、展开后可按类别恢复任一份；导出、导入 `.dshbackup` 文件。
 - **改动前先备份**：同步、恢复或导入改动本机之前，自动备份一份，弄错了可以从“版本”里退回。
 
 ## 功能截图
@@ -66,10 +67,11 @@ node test/render.cjs zh   # 把页面各状态渲染成文字检查
 
 Sync DeepSeek Harness settings across computers through your own private GitHub repository, and keep local backups, export and import.
 
-- **GitHub sync**: Sync now, preview differences, automatic sync (off, 5 min, 15 min, 1 hour), two-way or upload only, restore from GitHub. Local changes upload within about a minute.
+- **One schedule**: off, 15 min, hourly (default) or daily. Each time it backs up locally and, when connected, syncs with GitHub; unchanged content is skipped. Local changes also upload within about a minute.
+- **GitHub sync**: Sync now, preview differences, two-way or upload only, restore from GitHub. GitHub keeps only the latest state.
 - **Per-category switches**: settings and models, API keys, skills, plugins, each listing what this computer holds.
 - **Preview** shows line differences of configuration files, plugin installs, removals and version changes, and API key changes without values.
-- **Local backups**: hourly, daily or weekly (skipped when nothing changed), keep 10, 30 or 100, restore any version by category, export and import `.dshbackup` files. Every sync, restore or import that changes this computer backs it up first.
+- **Local backups**: keep 10, 30 or 100 (default 30); the version list is collapsed until opened, and any version can be restored by category; export and import `.dshbackup` files. Every sync, restore or import that changes this computer backs it up first.
 
 Plugins installed from npm or a Git repository and official optional bundles are installed the same way elsewhere. A plugin installed from a local folder that has a Git remote syncs as a link (remote, branch, commit) and is cloned on the other computer; its code is not uploaded, and unpushed commits or uncommitted changes are reported. Only a local plugin without a remote has its source uploaded.
 

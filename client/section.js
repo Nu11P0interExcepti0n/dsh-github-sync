@@ -55,7 +55,6 @@ function SyncSection({ t }) {
   const connected = status.connected
   const pending = status.pendingChoice
   const last = status.lastResult
-  const minutes = n => (n === 60 ? t('hour') : t('minutes', { n }))
 
   const notices = []
   if (pollError?.code === 'offline') notices.push(h(Alert, { key: 'offline', error: true }, h('p', null, errorText(t, pollError))))
@@ -105,15 +104,25 @@ function SyncSection({ t }) {
   }
 
   const backups = status.backups ?? []
+  // One schedule and the retention apply to GitHub sync and local backups alike, so they come first.
+  const autoDesc = s.interval === 0 ? t('autoOffHint')
+    : connected && pending !== null ? t('autoPaused')
+      : connected ? t('autoHint', { every: t(`every.${s.interval}`) }) : t('autoHintLocal', { every: t(`every.${s.interval}`) })
+  const scheduleSection = h(Section, { title: t('section.schedule') },
+    h(Row, { title: t('auto'), desc: autoDesc }, h(Segmented, {
+      label: t('auto'), value: s.interval, disabled: busy,
+      options: [0, 15, 60, 1440].map(n => ({ value: n, label: t(`interval.${n}`) })),
+      onChange: interval => save({ interval }),
+    })),
+    h(Row, { title: t('backupKeep'), desc: t('backupKeepHint') }, h(Segmented, {
+      label: t('backupKeep'), value: s.backupKeep,
+      options: [10, 30, 100].map(n => ({ value: n, label: t('copies', { n }) })),
+      onChange: backupKeep => save({ backupKeep }),
+    })))
   // While a found backup waits for Restore or Merge, the card holds those choices; the rows would repeat them.
   const githubSection = connected && h(Section, { title: t('section.github') },
     pending === null && h(Row, { title: t('preview'), desc: t('previewHint') },
       h(LinkButton, { onClick: () => setDialog({ kind: 'preview' }), disabled: running !== null }, t('previewAction'))),
-    h(Row, { title: t('autoSync'), desc: pending !== null ? t('autoPaused') : s.interval === 0 ? t('autoSyncOffHint') : t('autoSyncHint') }, h(Segmented, {
-      label: t('autoSync'), value: s.interval, disabled: busy,
-      options: [0, 5, 15, 60].map(n => ({ value: n, label: n === 0 ? t('off') : minutes(n) })),
-      onChange: interval => save({ interval }),
-    })),
     h(Row, { title: t('mode'), desc: t(s.mode === 'two-way' ? 'modeTwoWayHint' : 'modeUploadHint') }, h(Segmented, {
       label: t('mode'), value: s.mode, disabled: busy,
       options: [{ value: 'two-way', label: t('twoWay') }, { value: 'backup-only', label: t('backupOnly') }],
@@ -135,26 +144,15 @@ function SyncSection({ t }) {
     ? t('backupFailed', { time: relativeTime(t, status.backupError.at), message: errorText(t, status.backupError.error) })
     : backupNote ?? (backups.length === 0 ? t('versionsNone') : t('versionsSummary', { n: backups.length, time: relativeTime(t, backups[0].at) }))
   const localSection = h(Section, { title: t('section.local'), aside: h('span', { className: 'dgs-section-note' }, t('localNote')) },
-    h(Row, { title: t('autoBackup'), desc: t('autoBackupHint') }, h(Segmented, {
-      label: t('autoBackup'), value: s.backupInterval,
-      options: [0, 60, 1440, 10080].map(n => ({ value: n, label: t(`every.${n}`) })),
-      onChange: backupInterval => save({ backupInterval }),
-    })),
-    h(Row, { title: t('backupKeep'), desc: t('backupKeepHint') }, h(Segmented, {
-      label: t('backupKeep'), value: s.backupKeep,
-      options: [10, 30, 100].map(n => ({ value: n, label: t('copies', { n }) })),
-      onChange: backupKeep => save({ backupKeep }),
-    })),
+    h(VersionsRow, {
+      t, backups, desc: backupDesc, descState: status.backupError ? 'error' : undefined, running, onBackup: backupNow,
+      onRestore: name => setDialog({ kind: 'apply', source: { kind: 'local', name } }),
+    }),
     h(Row, { title: t('backupFolder'), desc: status.backupDir }, [
       status.canChooseFolder && h(LinkButton, { key: 'change', onClick: guard(async () => statusStore.set(await api('choose-folder'))) }, t('change')),
       status.backupDirCustom && h(LinkButton, { key: 'reset', onClick: () => save({ backupDir: null }) }, t('resetFolder')),
       h(LinkButton, { key: 'show', onClick: guard(() => api('reveal')) }, t('show')),
     ]),
-    h(Row, { title: t('versions'), stack: backups.length > 0, desc: backupDesc, descState: status.backupError ? 'error' : undefined }, [
-      h(LinkButton, { key: 'now', onClick: backupNow, disabled: running !== null, busy: running === 'backup' }, t('backupNow')),
-      backups.length > VERSIONS_INLINE && h(LinkButton, { key: 'all', onClick: () => setDialog({ kind: 'versions' }) }, t('versionsAll', { n: backups.length })),
-    ]),
-    backups.length > 0 && h(VersionRows, { t, backups, limit: VERSIONS_INLINE, onRestore: name => setDialog({ kind: 'apply', source: { kind: 'local', name } }) }),
     h(Row, { title: t('exportImport'), desc: t('exportImportHint') }, [
       h(LinkButton, { key: 'export', onClick: () => setDialog({ kind: 'export' }) }, t('exportAction2')),
       h(LinkButton, { key: 'import', onClick: () => pickBackupFile(file => setDialog({ kind: 'apply', source: { kind: 'file', file } })), disabled: running !== null }, t('importAction2')),
@@ -175,9 +173,7 @@ function SyncSection({ t }) {
       onResolve: choice => operate(pending !== null ? 'merge' : 'resolve', { choice })(),
     })
   } else if (dialog?.kind === 'export') modal = h(ExportDialog, { t, status, onClose: () => setDialog(null) })
-  else if (dialog?.kind === 'versions') {
-    modal = h(VersionsDialog, { t, status, onClose: () => setDialog(null), onRestore: name => setDialog({ kind: 'apply', source: { kind: 'local', name } }) })
-  } else if (dialog?.kind === 'apply') {
+  else if (dialog?.kind === 'apply') {
     modal = h(ApplyBackupDialog, { t, source: dialog.source, onClose: () => setDialog(null) })
   }
 
@@ -188,7 +184,7 @@ function SyncSection({ t }) {
     }),
     editing && h('div', { className: 'dgs-connect' },
       h(ConnectForm, { t, status, onDone: (result) => { setEditing(false); setCreated(result.created ? `${result.repo.owner}/${result.repo.name}` : null) }, onCancel: () => setEditing(false) })),
-    githubSection, whatSection, localSection, advancedSection, modal)
+    scheduleSection, githubSection, whatSection, localSection, advancedSection, modal)
 }
 
 function SyncIcon({ size = 16 }) {

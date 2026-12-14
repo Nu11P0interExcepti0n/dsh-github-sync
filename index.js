@@ -2,7 +2,7 @@
  * Host half of GitHub sync. Routes (inside Connection's authentication fence):
  *   GET  status                     connection, settings, last result, conflicts, local backups
  *   POST connect      {token?, repo?, passphrase?}
- *   POST settings     {interval?, mode?, categories?, backupInterval?, backupKeep?, backupDir?, passphrase?}
+ *   POST settings     {interval?, mode?, categories?, backupKeep?, backupDir?, passphrase?}
  *   POST preview                    plan only; waits for the result
  *   POST sync | merge | restore     started in the background; poll status
  *   POST resolve      {choice}      'local' | 'remote' for every pending conflict
@@ -105,7 +105,7 @@ export function apply(ctx, config = {}) {
       repo: settings.repo,
       settings: {
         interval: settings.interval, mode: settings.mode, categories: settings.categories, excludeSecrets: settings.excludeSecrets,
-        backupInterval: settings.backupInterval, backupKeep: settings.backupKeep,
+        backupKeep: settings.backupKeep,
       },
       hasPassphrase: typeof secrets.passphrase === 'string' && secrets.passphrase !== '',
       running: current.currentKind,
@@ -118,8 +118,11 @@ export function apply(ctx, config = {}) {
       backups: backups.slice(0, 100),
       lastBackup: state.lastBackup ?? null,
       backupError: state.backupError ?? null,
-      nextCheckAt: connected && settings.interval > 0 && state.pendingChoice === undefined && lastAttempt > 0
-        ? new Date(lastAttempt + settings.interval * 60_000).toISOString() : null,
+      // The next scheduled run: GitHub's when connected, else the next local backup.
+      nextCheckAt: settings.interval === 0 ? null
+        : connected && state.pendingChoice === undefined && lastAttempt > 0 ? new Date(lastAttempt + settings.interval * 60_000).toISOString()
+          : !connected && (state.lastBackupCheck ?? state.lastBackup) ? new Date(Date.parse(state.lastBackupCheck ?? state.lastBackup) + settings.interval * 60_000).toISOString()
+            : null,
       canChooseFolder: ctx.get('directoryPicker')?.capability?.().kind === 'native',
     }
   }
@@ -163,7 +166,7 @@ export function apply(ctx, config = {}) {
     ['settings', 'POST', async (request) => {
       const body = await readBody(request)
       const patch = {}
-      for (const field of ['interval', 'mode', 'backupInterval', 'backupKeep', 'backupDir']) if (body[field] !== undefined) patch[field] = body[field]
+      for (const field of ['interval', 'mode', 'backupKeep', 'backupDir']) if (body[field] !== undefined) patch[field] = body[field]
       if (body.categories !== undefined) {
         if (body.categories === null || typeof body.categories !== 'object') throw new SyncError('bad-categories', 'Choose what to sync.')
         patch.categories = body.categories
@@ -326,11 +329,11 @@ export function apply(ctx, config = {}) {
   }, 'github-sync: backup folder migration')
 
   /**
-   * Every 20 s, once the startup delay has passed:
-   * - an automatic local backup when its interval has passed (skipped when nothing changed);
-   * - a GitHub sync when anything sync reads changed and then stayed unchanged for one more tick,
-   *   so a local edit reaches GitHub within about a minute;
-   * - a GitHub sync at startup and then at the chosen interval, to bring in other computers' changes.
+   * Every 20 s, once the startup delay has passed. One schedule (`interval`) drives both:
+   * - when it is due: a local backup (skipped when nothing changed), then, when connected,
+   *   a GitHub sync that brings in other computers' changes;
+   * - between ticks, a local edit that stayed unchanged for one more check uploads to GitHub
+   *   within about a minute.
    */
   let syncedPrint
   let seenPrint
@@ -341,21 +344,21 @@ export function apply(ctx, config = {}) {
       const current = await ready
       if (current.busy) return
       const settings = await store.settings()
+      if (settings.interval === 0) return
       const state = await store.state()
-      if (settings.backupInterval > 0) {
-        const last = Date.parse(state.lastBackupCheck ?? state.lastBackup ?? '') || 0
-        if (Date.now() - last >= settings.backupInterval * 60_000) {
-          await run('backup', { reason: 'auto' }).catch(error => ctx.logger?.warn?.('github-sync: automatic backup failed', error))
-          return
-        }
+      const every = settings.interval * 60_000
+      const lastBackup = Date.parse(state.lastBackupCheck ?? state.lastBackup ?? '') || 0
+      if (Date.now() - lastBackup >= every) {
+        await run('backup', { reason: 'auto' }).catch(error => ctx.logger?.warn?.('github-sync: automatic backup failed', error))
+        return
       }
-      if (settings.repo === null || settings.interval === 0) return
+      if (settings.repo === null) return
       // A backup made on another computer waits for Restore or Merge; automatic sync never decides that.
       if (state.pendingChoice !== undefined) return
       const secrets = await store.secrets()
       if (typeof secrets.token !== 'string' || secrets.token === '') return
       const print = await fingerprint(current.env(settings))
-      const due = lastAttempt === 0 || Date.now() - lastAttempt >= settings.interval * 60_000
+      const due = lastAttempt === 0 || Date.now() - lastAttempt >= every
       const changed = syncedPrint !== undefined && print !== syncedPrint && print === seenPrint
       seenPrint = print
       if (!due && !changed) return

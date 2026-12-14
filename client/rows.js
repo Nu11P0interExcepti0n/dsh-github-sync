@@ -1,7 +1,5 @@
 // Fragment of client.js: the page's composite rows (status card, categories, passphrase, versions).
 
-const VERSIONS_INLINE = 3
-
 /** owner/name linked to the repository on GitHub. */
 function RepoLink({ repo }) {
   const name = `${repo.owner}/${repo.name}`
@@ -66,17 +64,21 @@ function StatusCard({ t, status, busy, running, onSync, onEdit, onConnect, editi
     tone = 'ok'
     headline = status.lastSync ? t('card.synced', { time: relativeTime(t, status.lastSync) }) : t('neverSynced')
     if (s.interval === 0) detail = t('card.manual')
-    else if (s.mode === 'backup-only') detail = t('card.uploadOnly')
-    else if (status.nextCheckAt) detail = t('card.next', { time: untilTime(t, status.nextCheckAt) })
+    else if (status.nextCheckAt) detail = t(s.mode === 'backup-only' ? 'card.nextUpload' : 'card.next', { time: untilTime(t, status.nextCheckAt) })
   }
-  const repoLine = status.connected && h('span', { className: 'dgs-card-repo' }, h(RepoLink, { repo: status.repo }))
+  // Repository link, then the detail, joined by one separator only when both are present.
+  const detailLine = []
+  if (status.connected) detailLine.push(h('span', { key: 'repo', className: 'dgs-card-repo' }, h(RepoLink, { repo: status.repo })))
+  if (detail) {
+    if (detailLine.length > 0) detailLine.push(' · ')
+    detailLine.push(detail)
+  }
   return h('div', { className: 'dgs-card', 'data-tone': tone },
     h('div', { className: 'dgs-card-main' },
       h('span', { className: 'dgs-dot', 'data-tone': tone, 'aria-hidden': true }),
       h('div', { className: 'dgs-text' },
         h('div', { className: 'dgs-card-title' }, headline),
-        h('div', { className: 'dgs-desc', 'data-error': tone === 'error' ? '' : undefined },
-          repoLine, repoLine && detail ? ' · ' : '', detail)),
+        h('div', { className: 'dgs-desc', 'data-error': tone === 'error' ? '' : undefined }, detailLine)),
       h('div', { className: 'dgs-actions' }, status.connected
         ? [
             // Same label and width while running; the spinner says it is busy.
@@ -185,10 +187,35 @@ function PassphraseRow({ t, status, disabled, open, setOpen }) {
           saving && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('confirm')))))
 }
 
-function VersionRows({ t, backups, onRestore, limit }) {
-  return h('ul', { className: 'dgs-versions' }, backups.slice(0, limit).map(entry => h('li', { key: entry.name, className: 'dgs-version' },
-    h('div', { className: 'dgs-text' },
-      h('div', { className: 'dgs-title' }, formatTime(entry.at)),
-      h('div', { className: 'dgs-desc' }, `${t(`reason.${entry.reason}`)} · ${formatSize(entry.size)}`)),
-    h(LinkButton, { onClick: () => onRestore(entry.name) }, t('restoreAction')))))
+const VERSIONS_PAGE = 10
+
+/**
+ * Local versions as a disclosure row: collapsed it is one line (count, latest, Back up now);
+ * expanded it lists the newest ten, with "Show more" for the rest.
+ */
+function VersionsRow({ t, backups, desc, descState, running, onBackup, onRestore }) {
+  const [open, setOpen] = useState(false)
+  const [shown, setShown] = useState(VERSIONS_PAGE)
+  const listId = useId()
+  const toggle = h('button', {
+    type: 'button', className: 'dgs-disclosure', 'aria-expanded': open, 'aria-controls': listId,
+    disabled: backups.length === 0, onClick: () => { setOpen(!open); setShown(VERSIONS_PAGE) },
+  }, h('svg', { className: 'dgs-chevron', width: 12, height: 12, viewBox: '0 0 12 12', 'aria-hidden': true },
+    h('path', { d: 'M4.5 2.5 8 6l-3.5 3.5', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' })),
+  h('span', null, t('versions')))
+  return h(React.Fragment, null,
+    h('div', { className: 'dgs-row' },
+      h('div', { className: 'dgs-text' },
+        toggle,
+        h('div', { className: 'dgs-desc', 'data-error': descState === 'error' ? '' : undefined }, desc)),
+      h('div', { className: 'dgs-actions' },
+        h(LinkButton, { onClick: onBackup, disabled: running !== null, busy: running === 'backup' }, t('backupNow')))),
+    open && backups.length > 0 && h('div', { id: listId, className: 'dgs-versions-wrap' },
+      h('ul', { className: 'dgs-versions' }, backups.slice(0, shown).map(entry => h('li', { key: entry.name, className: 'dgs-version' },
+        h('div', { className: 'dgs-text' },
+          h('div', { className: 'dgs-title' }, formatTime(entry.at)),
+          h('div', { className: 'dgs-desc' }, `${t(`reason.${entry.reason}`)} · ${formatSize(entry.size)}`)),
+        h(LinkButton, { onClick: () => onRestore(entry.name) }, t('restoreAction'))))),
+      backups.length > shown && h('div', { className: 'dgs-versions-more' },
+        h(LinkButton, { onClick: () => setShown(shown + VERSIONS_PAGE * 3) }, t('versionsMore', { n: backups.length - shown })))))
 }

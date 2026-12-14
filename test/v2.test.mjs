@@ -108,7 +108,15 @@ try {
   // Old settings migrate to categories and to the current choices
   await writeFile(join(C.home, 'storages', 'github-sync', 'settings.json'), JSON.stringify({ syncSecrets: false, syncSkills: true, interval: 3, backupInterval: 360, backupKeep: 7 }))
   const migrated = await C.store.settings(); assert.deepEqual(migrated.categories, { settings: true, secrets: false, skills: true, plugins: true })
-  assert.equal(migrated.interval, 5); assert.equal(migrated.backupInterval, 1440); assert.equal(migrated.backupKeep, 10)
+  assert.equal(migrated.interval, 15); assert.equal(migrated.backupInterval, undefined, 'one schedule now'); assert.equal(migrated.backupKeep, 10)
+  // Sync off but backups on: the backup schedule becomes the one schedule
+  await writeFile(join(C.home, 'storages', 'github-sync', 'settings.json'), JSON.stringify({ interval: 0, backupInterval: 1440 }))
+  assert.equal((await C.store.settings()).interval, 1440)
+  await writeFile(join(C.home, 'storages', 'github-sync', 'settings.json'), JSON.stringify({ interval: 0, backupInterval: 60 }))
+  assert.equal((await C.store.settings()).interval, 60)
+  await writeFile(join(C.home, 'storages', 'github-sync', 'settings.json'), JSON.stringify({}))
+  assert.equal((await C.store.settings()).interval, 60, 'default is hourly')
+  await assert.rejects(C.store.updateSettings({ interval: 5 }), RangeError)
   console.log('V2 OK: local plugins excluded, categories on/off, restore by category, local versions, export/import, pruning, custom folder, migration')
 } finally {
   await rm(T, { recursive: true, force: true })

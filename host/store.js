@@ -9,29 +9,26 @@ import { HOME, readOptional, writeAtomic } from './paths.js'
 
 export const CREDENTIAL_KEY = 'github-sync/default'
 /**
- * How often GitHub is checked for other computers' changes, in minutes; 0 turns automatic
- * sync off. Local changes are uploaded about a minute after they happen whatever is chosen.
+ * One automatic schedule, in minutes; 0 turns it off. At each tick this computer is backed
+ * up locally (skipped when nothing changed) and, when connected, synced with GitHub, which
+ * keeps only the latest state. Local edits still upload about a minute after they happen.
  */
-export const INTERVALS = [0, 5, 15, 60]
-/** Automatic local backups, in minutes: off, hourly, daily, weekly. A backup is written only when content changed. */
-export const BACKUP_INTERVALS = [0, 60, 1440, 10080]
-/** Local versions kept. Each holds a few kilobytes of settings, so keeping many is cheap. */
+export const INTERVALS = [0, 15, 60, 1440]
+/** Local versions kept. GitHub keeps one, the latest; each local version is a few kilobytes. */
 export const BACKUP_KEEP = [10, 30, 100]
 /** Values earlier versions saved, mapped to the nearest current choice. */
 const MIGRATE = {
-  interval: { 3: 5, 30: 15 },
-  backupInterval: { 360: 1440 },
+  interval: { 3: 15, 5: 15, 30: 60 },
   backupKeep: { 3: 10, 7: 10, 14: 30 },
 }
 
 export const DEFAULT_SETTINGS = {
   repo: null,
   login: null,
-  interval: 15,
+  interval: 60,
   mode: 'two-way',
   categories: { settings: true, secrets: true, skills: true, plugins: true },
   excludeSecrets: ['MAGPIE_GATEWAY_KEY'],
-  backupInterval: 1440,
   backupKeep: 30,
   backupDir: null,
 }
@@ -92,13 +89,20 @@ export class Store {
     }
     delete settings.syncSecrets
     delete settings.syncSkills
+    // Version 3 had separate sync and backup schedules. Keep the one that was chosen: a turned-off
+    // backup schedule with sync on keeps sync's interval, and the reverse keeps backup's.
+    if (saved.backupInterval !== undefined) {
+      const sync = saved.interval ?? 0
+      const backup = saved.backupInterval
+      if (sync === 0 && backup > 0) settings.interval = backup >= 1440 ? 1440 : 60
+    }
+    delete settings.backupInterval
     for (const [field, map] of Object.entries(MIGRATE)) {
       if (map[settings[field]] !== undefined) settings[field] = map[settings[field]]
     }
     if (!INTERVALS.includes(settings.interval)) settings.interval = DEFAULT_SETTINGS.interval
     if (settings.mode !== 'backup-only') settings.mode = 'two-way'
     if (!Array.isArray(settings.excludeSecrets)) settings.excludeSecrets = DEFAULT_SETTINGS.excludeSecrets
-    if (!BACKUP_INTERVALS.includes(settings.backupInterval)) settings.backupInterval = DEFAULT_SETTINGS.backupInterval
     if (!BACKUP_KEEP.includes(settings.backupKeep)) settings.backupKeep = DEFAULT_SETTINGS.backupKeep
     if (typeof settings.backupDir !== 'string' || !isAbsolute(settings.backupDir)) settings.backupDir = null
     return settings
@@ -114,7 +118,6 @@ export class Store {
     }
     pick('interval', INTERVALS)
     pick('mode', ['two-way', 'backup-only'])
-    pick('backupInterval', BACKUP_INTERVALS)
     pick('backupKeep', BACKUP_KEEP)
     if (patch.categories !== undefined) {
       for (const [category, on] of Object.entries(patch.categories)) {

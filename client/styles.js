@@ -131,8 +131,17 @@ const CSS = `
 .dgs-versions{margin:0;padding:0;list-style:none;display:flex;flex-direction:column}
 .dgs-version{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}
 .dgs-version:last-child{border-bottom:none}
-.dgs-section-body > .dgs-row[data-stack] + .dgs-versions{margin:-8px 0 0;padding:0 0 8px 12px;border-bottom:.5px solid var(--dsw-alias-border-l2)}
-.dgs-section-body > .dgs-row[data-stack]:has(+ .dgs-versions){border-bottom:none;padding-bottom:8px}
+.dgs-disclosure{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;margin:0 0 0 -4px;padding:0 4px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;cursor:pointer}
+.dgs-disclosure:disabled{cursor:default}
+.dgs-disclosure:disabled .dgs-chevron{visibility:hidden}
+@media (hover:hover){.dgs-disclosure:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
+.dgs-disclosure:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));outline-offset:2px}
+.dgs-chevron{flex:none;color:var(--dsw-alias-label-tertiary);transition:transform .12s ease}
+.dgs-disclosure[aria-expanded=true] .dgs-chevron{transform:rotate(90deg)}
+.dgs-versions-wrap{margin-top:-8px;padding:0 0 8px 22px;border-bottom:.5px solid var(--dsw-alias-border-l2)}
+.dgs-section-body > .dgs-row:has(+ .dgs-versions-wrap){border-bottom:none;padding-bottom:8px}
+.dgs-versions-more{padding:6px 0 0;margin-left:-10px}
+@media (prefers-reduced-motion:reduce){.dgs-chevron{transition:none}}
 .dgs-row[data-stack] > .dgs-actions{justify-content:flex-start;margin-left:-10px}
 .dgs-alert{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);font-size:13px;line-height:20px}
 .dgs-alert[data-tone=warn]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent)}

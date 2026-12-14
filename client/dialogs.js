@@ -139,33 +139,6 @@ function ApplyBackupDialog({ t, source, onClose }) {
     body, error !== null && h('p', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error)))
 }
 
-/** Local backups, newest first; restoring one opens the apply dialog. */
-function VersionsDialog({ t, status, onClose, onRestore }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(null)
-  const backupNow = async () => {
-    setBusy(true)
-    setError(null)
-    try { statusStore.set((await api('backup')).status) } catch (caught) { setError(caught) } finally { setBusy(false) }
-  }
-  const list = status.backups ?? []
-  return h(Modal, {
-    title: t('versionsTitle'), onClose, wide: true,
-    footer: [
-      h(LinkButton, { key: 'now', onClick: backupNow, disabled: busy || status.running !== null, busy }, t('backupNow')),
-      closeButton(t, onClose),
-    ],
-  },
-  list.length === 0
-    ? h('p', { className: 'dgs-modal-text' }, t('versionsEmpty'))
-    : h('ul', { className: 'dgs-versions' }, list.map(entry => h('li', { key: entry.name, className: 'dgs-version' },
-      h('div', { className: 'dgs-text' },
-        h('div', { className: 'dgs-title' }, formatTime(entry.at, true)),
-        h('div', { className: 'dgs-desc' }, `${t(`reason.${entry.reason}`)} · ${formatSize(entry.size)}`)),
-      h(LinkButton, { onClick: () => onRestore(entry.name) }, t('restoreAction'))))),
-  error !== null && h('p', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error)))
-}
-
 /** Pick a .dshbackup file; the chosen file opens the apply dialog. */
 function pickBackupFile(onFile) {
   const input = document.createElement('input')

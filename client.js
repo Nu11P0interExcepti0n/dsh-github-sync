@@ -22,11 +22,17 @@ window.__ModuleLoader__.load({
           choose: 'GitHub 上已有备份，等你决定',
           conflicts: '{n} 项两边都改了',
           synced: '上次同步：{time}',
-          next: '{time}检查其他电脑的改动',
-          manual: '自动同步已关闭',
-          uploadOnly: '只上传：本机改动约 1 分钟内上传',
+          next: '{time}自动备份并同步',
+          manual: '自动同步和备份已关闭',
+          nextUpload: '{time}自动备份并上传',
         },
-        section: { github: 'GitHub 同步', local: '本机备份', advanced: '高级' },
+        section: { schedule: '自动与保留', github: 'GitHub 同步', local: '本机备份', advanced: '高级' },
+        auto: '自动',
+        interval: { 0: '关闭', 15: '15 分钟', 60: '每小时', 1440: '每天' },
+        autoHint: '{every}备份到本机并同步 GitHub，内容没变就跳过；本机改动约 1 分钟内也会自动上传。',
+        autoHintLocal: '{every}备份到本机，内容没变就跳过。连上 GitHub 后同一时间也会同步。',
+        autoOffHint: '只在点“立即同步”或“立即备份”时进行。',
+        versionsMore: '再显示 {n} 份',
         ago: { now: '刚刚', minutes: '{n} 分钟前', hours: '{n} 小时前' },
         in: { soon: '即将', minutes: '{n} 分钟后', hours: '{n} 小时后' },
         andMore: ' 等 {n} 项',
@@ -51,7 +57,7 @@ window.__ModuleLoader__.load({
           localFiles: '{name}：没有 Git 远程，同步源码',
         },
         localNote: '不需要 GitHub',
-        backupKeepHint: '内容没变时不会重复备份，每份只有几 KB。',
+        backupKeepHint: '只针对本机备份，每份只有几 KB；GitHub 上始终只保留最新一份。',
         copies: '{n} 份',
         versionsAll: '全部 {n} 份…',
         backupUnchanged: '内容和最近一份备份相同，已更新备份时间。',
@@ -129,7 +135,7 @@ window.__ModuleLoader__.load({
         pluginChange: { add: '安装 {name}', enable: '开启 {name}', version: '{name} 换版本', remove: '卸载 {name}', disable: '关闭 {name}', offAfter: '装好后不开启' },
         secretsSkipped: '没有设置同步口令，API Key 没有参与同步。',
         autoSync: '自动同步',
-        autoPaused: '处理完上方“GitHub 上已有备份”的提示后才会开始自动同步。',
+        autoPaused: '本机照常备份；GitHub 同步等处理完上方“GitHub 上已有备份”的提示后才开始。',
         off: '关闭',
         on: '开启',
         minutes: '{n} 分钟',
@@ -178,7 +184,7 @@ window.__ModuleLoader__.load({
         reading: '正在读取备份…',
         autoBackup: '自动备份',
         autoBackupHint: '定时备份到本机文件夹；同步、恢复或导入改动本机前也会自动备份。',
-        every: { 0: '关闭', 60: '每小时', 1440: '每天', 10080: '每周' },
+        every: { 0: '不自动', 15: '每 15 分钟', 60: '每小时', 1440: '每天' },
         backupKeep: '保留',
         backupFolder: '备份文件夹',
         change: '更改…',
@@ -284,11 +290,17 @@ window.__ModuleLoader__.load({
           choose: 'GitHub already holds a backup; choose what to do',
           conflicts: '{n} changed on both sides',
           synced: 'Last synced {time}',
-          next: 'checks other computers\' changes {time}',
-          manual: 'automatic sync is off',
-          uploadOnly: 'upload only: changes here upload within about a minute',
+          next: 'backs up and syncs {time}',
+          manual: 'automatic sync and backup are off',
+          nextUpload: 'backs up and uploads {time}',
         },
-        section: { github: 'GitHub sync', local: 'Local backups', advanced: 'Advanced' },
+        section: { schedule: 'Schedule and retention', github: 'GitHub sync', local: 'Local backups', advanced: 'Advanced' },
+        auto: 'Automatic',
+        interval: { 0: 'Off', 15: '15 min', 60: 'Hourly', 1440: 'Daily' },
+        autoHint: '{every}: back up here and sync with GitHub, skipped when nothing changed; changes here also upload within about a minute.',
+        autoHintLocal: '{every}: back up here, skipped when nothing changed. Once GitHub is connected, it syncs at the same time.',
+        autoOffHint: 'Runs only when you choose Sync now or Back up now.',
+        versionsMore: 'Show {n} more',
         ago: { now: 'just now', minutes: '{n} min ago', hours: '{n} h ago' },
         in: { soon: 'soon', minutes: 'in {n} min', hours: 'in {n} h' },
         andMore: ' and {n} in all',
@@ -313,7 +325,7 @@ window.__ModuleLoader__.load({
           localFiles: '{name}: no Git remote, source is synced',
         },
         localNote: 'No GitHub needed',
-        backupKeepHint: 'Unchanged content is not backed up again; each backup is a few kilobytes.',
+        backupKeepHint: 'Local backups only, a few kilobytes each; GitHub always keeps just the latest.',
         copies: '{n}',
         versionsAll: 'All {n}…',
         backupUnchanged: 'Nothing changed since the latest backup; its time was updated.',
@@ -391,7 +403,7 @@ window.__ModuleLoader__.load({
         pluginChange: { add: 'Install {name}', enable: 'Turn on {name}', version: 'Change the version of {name}', remove: 'Remove {name}', disable: 'Turn off {name}', offAfter: 'stays off after install' },
         secretsSkipped: 'No sync passphrase is set, so API keys were not synced.',
         autoSync: 'Automatic sync',
-        autoPaused: 'Automatic sync starts after you answer "GitHub already has a backup" above.',
+        autoPaused: 'Local backups go on; GitHub sync starts after you answer "GitHub already has a backup" above.',
         off: 'Off',
         on: 'On',
         minutes: '{n} min',
@@ -440,7 +452,7 @@ window.__ModuleLoader__.load({
         reading: 'Reading the backup…',
         autoBackup: 'Automatic backup',
         autoBackupHint: 'Backs up to a folder on this computer on a schedule; a sync, restore or import that changes this computer backs it up first too.',
-        every: { 0: 'Off', 60: 'Hourly', 1440: 'Daily', 10080: 'Weekly' },
+        every: { 0: 'Never', 15: 'Every 15 min', 60: 'Hourly', 1440: 'Daily' },
         backupKeep: 'Keep',
         backupFolder: 'Backup folder',
         change: 'Change…',
@@ -672,8 +684,17 @@ window.__ModuleLoader__.load({
     .dgs-versions{margin:0;padding:0;list-style:none;display:flex;flex-direction:column}
     .dgs-version{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}
     .dgs-version:last-child{border-bottom:none}
-    .dgs-section-body > .dgs-row[data-stack] + .dgs-versions{margin:-8px 0 0;padding:0 0 8px 12px;border-bottom:.5px solid var(--dsw-alias-border-l2)}
-    .dgs-section-body > .dgs-row[data-stack]:has(+ .dgs-versions){border-bottom:none;padding-bottom:8px}
+    .dgs-disclosure{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;margin:0 0 0 -4px;padding:0 4px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;cursor:pointer}
+    .dgs-disclosure:disabled{cursor:default}
+    .dgs-disclosure:disabled .dgs-chevron{visibility:hidden}
+    @media (hover:hover){.dgs-disclosure:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
+    .dgs-disclosure:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));outline-offset:2px}
+    .dgs-chevron{flex:none;color:var(--dsw-alias-label-tertiary);transition:transform .12s ease}
+    .dgs-disclosure[aria-expanded=true] .dgs-chevron{transform:rotate(90deg)}
+    .dgs-versions-wrap{margin-top:-8px;padding:0 0 8px 22px;border-bottom:.5px solid var(--dsw-alias-border-l2)}
+    .dgs-section-body > .dgs-row:has(+ .dgs-versions-wrap){border-bottom:none;padding-bottom:8px}
+    .dgs-versions-more{padding:6px 0 0;margin-left:-10px}
+    @media (prefers-reduced-motion:reduce){.dgs-chevron{transition:none}}
     .dgs-row[data-stack] > .dgs-actions{justify-content:flex-start;margin-left:-10px}
     .dgs-alert{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);font-size:13px;line-height:20px}
     .dgs-alert[data-tone=warn]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent)}
@@ -1362,33 +1383,6 @@ window.__ModuleLoader__.load({
         body, error !== null && h('p', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error)))
     }
     
-    /** Local backups, newest first; restoring one opens the apply dialog. */
-    function VersionsDialog({ t, status, onClose, onRestore }) {
-      const [busy, setBusy] = useState(false)
-      const [error, setError] = useState(null)
-      const backupNow = async () => {
-        setBusy(true)
-        setError(null)
-        try { statusStore.set((await api('backup')).status) } catch (caught) { setError(caught) } finally { setBusy(false) }
-      }
-      const list = status.backups ?? []
-      return h(Modal, {
-        title: t('versionsTitle'), onClose, wide: true,
-        footer: [
-          h(LinkButton, { key: 'now', onClick: backupNow, disabled: busy || status.running !== null, busy }, t('backupNow')),
-          closeButton(t, onClose),
-        ],
-      },
-      list.length === 0
-        ? h('p', { className: 'dgs-modal-text' }, t('versionsEmpty'))
-        : h('ul', { className: 'dgs-versions' }, list.map(entry => h('li', { key: entry.name, className: 'dgs-version' },
-          h('div', { className: 'dgs-text' },
-            h('div', { className: 'dgs-title' }, formatTime(entry.at, true)),
-            h('div', { className: 'dgs-desc' }, `${t(`reason.${entry.reason}`)} · ${formatSize(entry.size)}`)),
-          h(LinkButton, { onClick: () => onRestore(entry.name) }, t('restoreAction'))))),
-      error !== null && h('p', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error)))
-    }
-    
     /** Pick a .dshbackup file; the chosen file opens the apply dialog. */
     function pickBackupFile(onFile) {
       const input = document.createElement('input')
@@ -1399,8 +1393,6 @@ window.__ModuleLoader__.load({
     }
 
     // Fragment of client.js: the page's composite rows (status card, categories, passphrase, versions).
-    
-    const VERSIONS_INLINE = 3
     
     /** owner/name linked to the repository on GitHub. */
     function RepoLink({ repo }) {
@@ -1466,17 +1458,21 @@ window.__ModuleLoader__.load({
         tone = 'ok'
         headline = status.lastSync ? t('card.synced', { time: relativeTime(t, status.lastSync) }) : t('neverSynced')
         if (s.interval === 0) detail = t('card.manual')
-        else if (s.mode === 'backup-only') detail = t('card.uploadOnly')
-        else if (status.nextCheckAt) detail = t('card.next', { time: untilTime(t, status.nextCheckAt) })
+        else if (status.nextCheckAt) detail = t(s.mode === 'backup-only' ? 'card.nextUpload' : 'card.next', { time: untilTime(t, status.nextCheckAt) })
       }
-      const repoLine = status.connected && h('span', { className: 'dgs-card-repo' }, h(RepoLink, { repo: status.repo }))
+      // Repository link, then the detail, joined by one separator only when both are present.
+      const detailLine = []
+      if (status.connected) detailLine.push(h('span', { key: 'repo', className: 'dgs-card-repo' }, h(RepoLink, { repo: status.repo })))
+      if (detail) {
+        if (detailLine.length > 0) detailLine.push(' · ')
+        detailLine.push(detail)
+      }
       return h('div', { className: 'dgs-card', 'data-tone': tone },
         h('div', { className: 'dgs-card-main' },
           h('span', { className: 'dgs-dot', 'data-tone': tone, 'aria-hidden': true }),
           h('div', { className: 'dgs-text' },
             h('div', { className: 'dgs-card-title' }, headline),
-            h('div', { className: 'dgs-desc', 'data-error': tone === 'error' ? '' : undefined },
-              repoLine, repoLine && detail ? ' · ' : '', detail)),
+            h('div', { className: 'dgs-desc', 'data-error': tone === 'error' ? '' : undefined }, detailLine)),
           h('div', { className: 'dgs-actions' }, status.connected
             ? [
                 // Same label and width while running; the spinner says it is busy.
@@ -1585,12 +1581,37 @@ window.__ModuleLoader__.load({
               saving && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('confirm')))))
     }
     
-    function VersionRows({ t, backups, onRestore, limit }) {
-      return h('ul', { className: 'dgs-versions' }, backups.slice(0, limit).map(entry => h('li', { key: entry.name, className: 'dgs-version' },
-        h('div', { className: 'dgs-text' },
-          h('div', { className: 'dgs-title' }, formatTime(entry.at)),
-          h('div', { className: 'dgs-desc' }, `${t(`reason.${entry.reason}`)} · ${formatSize(entry.size)}`)),
-        h(LinkButton, { onClick: () => onRestore(entry.name) }, t('restoreAction')))))
+    const VERSIONS_PAGE = 10
+    
+    /**
+     * Local versions as a disclosure row: collapsed it is one line (count, latest, Back up now);
+     * expanded it lists the newest ten, with "Show more" for the rest.
+     */
+    function VersionsRow({ t, backups, desc, descState, running, onBackup, onRestore }) {
+      const [open, setOpen] = useState(false)
+      const [shown, setShown] = useState(VERSIONS_PAGE)
+      const listId = useId()
+      const toggle = h('button', {
+        type: 'button', className: 'dgs-disclosure', 'aria-expanded': open, 'aria-controls': listId,
+        disabled: backups.length === 0, onClick: () => { setOpen(!open); setShown(VERSIONS_PAGE) },
+      }, h('svg', { className: 'dgs-chevron', width: 12, height: 12, viewBox: '0 0 12 12', 'aria-hidden': true },
+        h('path', { d: 'M4.5 2.5 8 6l-3.5 3.5', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' })),
+      h('span', null, t('versions')))
+      return h(React.Fragment, null,
+        h('div', { className: 'dgs-row' },
+          h('div', { className: 'dgs-text' },
+            toggle,
+            h('div', { className: 'dgs-desc', 'data-error': descState === 'error' ? '' : undefined }, desc)),
+          h('div', { className: 'dgs-actions' },
+            h(LinkButton, { onClick: onBackup, disabled: running !== null, busy: running === 'backup' }, t('backupNow')))),
+        open && backups.length > 0 && h('div', { id: listId, className: 'dgs-versions-wrap' },
+          h('ul', { className: 'dgs-versions' }, backups.slice(0, shown).map(entry => h('li', { key: entry.name, className: 'dgs-version' },
+            h('div', { className: 'dgs-text' },
+              h('div', { className: 'dgs-title' }, formatTime(entry.at)),
+              h('div', { className: 'dgs-desc' }, `${t(`reason.${entry.reason}`)} · ${formatSize(entry.size)}`)),
+            h(LinkButton, { onClick: () => onRestore(entry.name) }, t('restoreAction'))))),
+          backups.length > shown && h('div', { className: 'dgs-versions-more' },
+            h(LinkButton, { onClick: () => setShown(shown + VERSIONS_PAGE * 3) }, t('versionsMore', { n: backups.length - shown })))))
     }
 
     // Fragment of client.js: the Sync & backup settings page.
@@ -1650,7 +1671,6 @@ window.__ModuleLoader__.load({
       const connected = status.connected
       const pending = status.pendingChoice
       const last = status.lastResult
-      const minutes = n => (n === 60 ? t('hour') : t('minutes', { n }))
     
       const notices = []
       if (pollError?.code === 'offline') notices.push(h(Alert, { key: 'offline', error: true }, h('p', null, errorText(t, pollError))))
@@ -1700,15 +1720,25 @@ window.__ModuleLoader__.load({
       }
     
       const backups = status.backups ?? []
+      // One schedule and the retention apply to GitHub sync and local backups alike, so they come first.
+      const autoDesc = s.interval === 0 ? t('autoOffHint')
+        : connected && pending !== null ? t('autoPaused')
+          : connected ? t('autoHint', { every: t(`every.${s.interval}`) }) : t('autoHintLocal', { every: t(`every.${s.interval}`) })
+      const scheduleSection = h(Section, { title: t('section.schedule') },
+        h(Row, { title: t('auto'), desc: autoDesc }, h(Segmented, {
+          label: t('auto'), value: s.interval, disabled: busy,
+          options: [0, 15, 60, 1440].map(n => ({ value: n, label: t(`interval.${n}`) })),
+          onChange: interval => save({ interval }),
+        })),
+        h(Row, { title: t('backupKeep'), desc: t('backupKeepHint') }, h(Segmented, {
+          label: t('backupKeep'), value: s.backupKeep,
+          options: [10, 30, 100].map(n => ({ value: n, label: t('copies', { n }) })),
+          onChange: backupKeep => save({ backupKeep }),
+        })))
       // While a found backup waits for Restore or Merge, the card holds those choices; the rows would repeat them.
       const githubSection = connected && h(Section, { title: t('section.github') },
         pending === null && h(Row, { title: t('preview'), desc: t('previewHint') },
           h(LinkButton, { onClick: () => setDialog({ kind: 'preview' }), disabled: running !== null }, t('previewAction'))),
-        h(Row, { title: t('autoSync'), desc: pending !== null ? t('autoPaused') : s.interval === 0 ? t('autoSyncOffHint') : t('autoSyncHint') }, h(Segmented, {
-          label: t('autoSync'), value: s.interval, disabled: busy,
-          options: [0, 5, 15, 60].map(n => ({ value: n, label: n === 0 ? t('off') : minutes(n) })),
-          onChange: interval => save({ interval }),
-        })),
         h(Row, { title: t('mode'), desc: t(s.mode === 'two-way' ? 'modeTwoWayHint' : 'modeUploadHint') }, h(Segmented, {
           label: t('mode'), value: s.mode, disabled: busy,
           options: [{ value: 'two-way', label: t('twoWay') }, { value: 'backup-only', label: t('backupOnly') }],
@@ -1730,26 +1760,15 @@ window.__ModuleLoader__.load({
         ? t('backupFailed', { time: relativeTime(t, status.backupError.at), message: errorText(t, status.backupError.error) })
         : backupNote ?? (backups.length === 0 ? t('versionsNone') : t('versionsSummary', { n: backups.length, time: relativeTime(t, backups[0].at) }))
       const localSection = h(Section, { title: t('section.local'), aside: h('span', { className: 'dgs-section-note' }, t('localNote')) },
-        h(Row, { title: t('autoBackup'), desc: t('autoBackupHint') }, h(Segmented, {
-          label: t('autoBackup'), value: s.backupInterval,
-          options: [0, 60, 1440, 10080].map(n => ({ value: n, label: t(`every.${n}`) })),
-          onChange: backupInterval => save({ backupInterval }),
-        })),
-        h(Row, { title: t('backupKeep'), desc: t('backupKeepHint') }, h(Segmented, {
-          label: t('backupKeep'), value: s.backupKeep,
-          options: [10, 30, 100].map(n => ({ value: n, label: t('copies', { n }) })),
-          onChange: backupKeep => save({ backupKeep }),
-        })),
+        h(VersionsRow, {
+          t, backups, desc: backupDesc, descState: status.backupError ? 'error' : undefined, running, onBackup: backupNow,
+          onRestore: name => setDialog({ kind: 'apply', source: { kind: 'local', name } }),
+        }),
         h(Row, { title: t('backupFolder'), desc: status.backupDir }, [
           status.canChooseFolder && h(LinkButton, { key: 'change', onClick: guard(async () => statusStore.set(await api('choose-folder'))) }, t('change')),
           status.backupDirCustom && h(LinkButton, { key: 'reset', onClick: () => save({ backupDir: null }) }, t('resetFolder')),
           h(LinkButton, { key: 'show', onClick: guard(() => api('reveal')) }, t('show')),
         ]),
-        h(Row, { title: t('versions'), stack: backups.length > 0, desc: backupDesc, descState: status.backupError ? 'error' : undefined }, [
-          h(LinkButton, { key: 'now', onClick: backupNow, disabled: running !== null, busy: running === 'backup' }, t('backupNow')),
-          backups.length > VERSIONS_INLINE && h(LinkButton, { key: 'all', onClick: () => setDialog({ kind: 'versions' }) }, t('versionsAll', { n: backups.length })),
-        ]),
-        backups.length > 0 && h(VersionRows, { t, backups, limit: VERSIONS_INLINE, onRestore: name => setDialog({ kind: 'apply', source: { kind: 'local', name } }) }),
         h(Row, { title: t('exportImport'), desc: t('exportImportHint') }, [
           h(LinkButton, { key: 'export', onClick: () => setDialog({ kind: 'export' }) }, t('exportAction2')),
           h(LinkButton, { key: 'import', onClick: () => pickBackupFile(file => setDialog({ kind: 'apply', source: { kind: 'file', file } })), disabled: running !== null }, t('importAction2')),
@@ -1770,9 +1789,7 @@ window.__ModuleLoader__.load({
           onResolve: choice => operate(pending !== null ? 'merge' : 'resolve', { choice })(),
         })
       } else if (dialog?.kind === 'export') modal = h(ExportDialog, { t, status, onClose: () => setDialog(null) })
-      else if (dialog?.kind === 'versions') {
-        modal = h(VersionsDialog, { t, status, onClose: () => setDialog(null), onRestore: name => setDialog({ kind: 'apply', source: { kind: 'local', name } }) })
-      } else if (dialog?.kind === 'apply') {
+      else if (dialog?.kind === 'apply') {
         modal = h(ApplyBackupDialog, { t, source: dialog.source, onClose: () => setDialog(null) })
       }
     
@@ -1783,7 +1800,7 @@ window.__ModuleLoader__.load({
         }),
         editing && h('div', { className: 'dgs-connect' },
           h(ConnectForm, { t, status, onDone: (result) => { setEditing(false); setCreated(result.created ? `${result.repo.owner}/${result.repo.name}` : null) }, onCancel: () => setEditing(false) })),
-        githubSection, whatSection, localSection, advancedSection, modal)
+        scheduleSection, githubSection, whatSection, localSection, advancedSection, modal)
     }
     
     function SyncIcon({ size = 16 }) {

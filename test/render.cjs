@@ -36,7 +36,7 @@ const inv = {
   localPlugins: [{ name: '@local/dsh-screenshot', title: { en: 'Screenshot', zh: '截图' }, enabled: true, via: 'git', url: 'https://github.com/Nu11P0interExcepti0n/dsh-screenshot.git', unpushed: 0, dirty: false }, { name: '@local/notes', title: { en: 'notes' }, enabled: true, via: 'files', url: null, unpushed: null, dirty: false }],
 }
 const base = { version: 2, connected: true, login: 'me', repo: { owner: 'me', name: 'dsh-backup', branch: 'main' }, hasPassphrase: true,
-  settings: { interval: 15, mode: 'two-way', categories: { settings: true, secrets: true, skills: true, plugins: true }, excludeSecrets: ['MAGPIE_GATEWAY_KEY'], backupInterval: 1440, backupKeep: 30 },
+  settings: { interval: 60, mode: 'two-way', categories: { settings: true, secrets: true, skills: true, plugins: true }, excludeSecrets: ['MAGPIE_GATEWAY_KEY'], backupKeep: 30 },
   running: null, lastSync: ago(3), lastResult: null, pendingChoice: null, conflicts: [], nextCheckAt: new Date(Date.now() + 12 * 60_000).toISOString(),
   backupDir: '~/Documents/deepseek-harness/backups', backupDirCustom: false, backups, lastBackup: backups[0].at, canChooseFolder: true }
 show('未连接', { ...base, connected: false, repo: null, login: null, hasPassphrase: false, lastSync: null, backups: [] }, inv)
