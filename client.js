@@ -560,11 +560,14 @@ window.__ModuleLoader__.load({
     .dgs-input{box-sizing:border-box;width:100%;height:34px;padding:0 12px;border:.5px solid var(--dsw-alias-border-l4,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font:inherit;font-size:13px}
     .dgs-input::placeholder{color:var(--dsw-alias-label-tertiary)}
     .dgs-form-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
-    /* A primary button beside the row buttons takes their exact sm metrics (height, padding, radius,
-       type), as the host does for side-by-side actions; dialog footers keep the larger 32px size for
-       their -md partners. */
-    .dgs-form-actions > .dgs-btn,
-    .dgs-card-main > .dgs-actions > .dgs-btn{height:28px;padding:0 10px;border-radius:var(--dsw-radius-sm);font-size:12px;line-height:18px}
+    /* A primary button beside the row buttons takes their exact metrics, as the host does for
+       side-by-side actions: the two must share height, padding, radius and type, or a filled surface
+       reads as larger than the outlined one next to it at the same size. */
+    .dgs-form-actions > .dgs-btn{height:28px;padding:0 10px;border-radius:var(--dsw-radius-sm);font-size:12px;line-height:18px}
+    /* The status card is the page's main action, so it pairs md (36px) buttons the way the host's
+       account page pairs its own card actions. */
+    .dgs-card-main > .dgs-actions > .dgs-btn,
+    .dgs-card-main > .dgs-actions > .dgs-obtn{height:36px;padding:0 14px;border-radius:var(--dsw-radius-md);font-size:14px;line-height:22px}
     .dgs-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:20px}
     .dgs-list li::before{content:'·';margin-right:6px;color:var(--dsw-alias-label-tertiary)}
     .dgs-group{font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary);margin-top:6px}
