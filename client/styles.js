@@ -11,13 +11,16 @@ const CSS = `
 .dgs-desc[data-error]{color:var(--dsw-alias-state-error-primary)}
 .dgs-desc[data-ok]{color:var(--dsw-alias-label-secondary)}
 .dgs-actions{display:flex;flex:none;align-items:center;gap:8px}
-.dgs-link{flex:none;height:28px;padding:0 10px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;cursor:pointer;white-space:nowrap}
+/* Row controls share one height, the host's md (36px): a segmented control is 28px of tab plus 4px
+   of track padding on each side, so a 28px button beside it would stand 8px shorter. The host's
+   settings rows pair md selectors the same way. */
+.dgs-link{flex:none;height:36px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;cursor:pointer;white-space:nowrap}
 .dgs-link:disabled{color:var(--dsw-alias-label-tertiary);cursor:default}
 .dgs-link[data-danger]{color:var(--dsw-alias-state-error-primary)}
 @media (hover:hover){.dgs-link:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
-/* The host's Button size="sm": 28px, 12px/18px text, 0 10px padding. Both the outline and the
-   filled variant use exactly these metrics, so a pair never reads as one large and one small. */
-.dgs-obtn{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;height:28px;padding:0 10px;border:.5px solid transparent;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-1,transparent);box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsw-alias-border-l3,var(--dsw-alias-border-l2));color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer;white-space:nowrap}
+/* The host's md Button: 36px, 14px/22px text, 0 14px padding. Row buttons use it so they line up
+   with the segmented controls beside them; the outline and the filled variant share every metric. */
+.dgs-obtn{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;height:36px;padding:0 14px;border:.5px solid transparent;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-1,transparent);box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsw-alias-border-l3,var(--dsw-alias-border-l2));color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;cursor:pointer;white-space:nowrap}
 .dgs-obtn:disabled{opacity:.4;cursor:not-allowed}
 .dgs-obtn[data-danger]{color:var(--dsw-alias-state-error-primary)}
 .dgs-obtn[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover))}
@@ -44,7 +47,7 @@ const CSS = `
 /* A primary button beside the row buttons takes their exact metrics, as the host does for
    side-by-side actions: the two must share height, padding, radius and type, or a filled surface
    reads as larger than the outlined one next to it at the same size. */
-.dgs-form-actions > .dgs-btn{height:28px;padding:0 10px;border-radius:var(--dsw-radius-sm);font-size:12px;line-height:18px}
+.dgs-form-actions > .dgs-btn{height:36px;padding:0 14px;border-radius:var(--dsw-radius-md);font-size:14px;line-height:22px}
 /* The status card is the page's main action, so it pairs md (36px) buttons the way the host's
    account page pairs its own card actions. */
 .dgs-card-main > .dgs-actions > .dgs-btn,
