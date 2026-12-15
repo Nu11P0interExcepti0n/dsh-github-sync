@@ -7,7 +7,7 @@
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { gitBlobSha, secretHash } from './crypto.js'
-import { fromPortable, isSafeRelative, joinInside, lstatOptional, readOptional, toPortable } from './paths.js'
+import { fromPortable, isSafeRelative, isSecretFile, joinInside, lstatOptional, readOptional, toPortable } from './paths.js'
 import { LOCAL_PREFIX, checkLocalEntry, listPluginFiles, localEntry, localPlugins, safeName } from './local-plugins.js'
 import { readPluginState, readProfileManifest } from './plugins.js'
 import { readSecretItems } from './secrets.js'
@@ -28,10 +28,12 @@ const FIXED = {
 }
 
 export function categoryOf(key) {
+  if (typeof key !== 'string') return undefined
   if (key.startsWith('secret:')) return 'secrets'
   if (key === PLUGINS_FILE || key.startsWith(LOCAL_PREFIX)) return 'plugins'
   if (key.startsWith('home/skills/')) return 'skills'
-  if (FIXED[key] !== undefined) return 'settings'
+  // Own keys only: `toString` and other inherited names are not settings files.
+  if (Object.hasOwn(FIXED, key)) return 'settings'
   return undefined
 }
 
@@ -47,7 +49,7 @@ export function isText(bytes) {
 }
 
 /** Configuration files name the home folder through a marker; skills stay byte-exact. */
-export const isPortable = key => FIXED[key] !== undefined
+export const isPortable = key => Object.hasOwn(FIXED, key)
 export const encodeLocal = (key, bytes) => (isPortable(key) && isText(bytes) ? Buffer.from(toPortable(bytes.toString('utf8')), 'utf8') : bytes)
 export const decodeRemote = (key, bytes) => (isPortable(key) && isText(bytes) ? Buffer.from(fromPortable(bytes.toString('utf8')), 'utf8') : bytes)
 
@@ -66,7 +68,7 @@ export function locate(key, env) {
   if (key.startsWith('secret:')) return { special: 'secret', id: key.slice(7) }
   if (key === PLUGINS_FILE) return { special: 'plugins' }
   if (!isSafeRelative(key)) return undefined
-  if (FIXED[key] !== undefined) {
+  if (Object.hasOwn(FIXED, key)) {
     const [root, name] = FIXED[key](env)
     return { root, path: join(root, name) }
   }
@@ -89,11 +91,13 @@ export function locate(key, env) {
  * source ('files') qualify, each folder checked by checkLocalEntry; this computer's own local
  * plugins win over a document's path. A linked plugin's files are never written: it is cloned.
  */
-export async function localDirs(localPluginsHere, home, ...documents) {
+export async function localDirs(localPluginsHere, home, selfName, ...documents) {
   const dirs = new Map()
   for (const document of documents) {
     for (const [name, entry] of Object.entries(document?.local ?? {})) {
       if (entry?.source !== 'files') continue
+      // This plugin's own folder is never written from a backup, whatever folder an entry names.
+      if (name === selfName) continue
       const checked = checkLocalEntry(name, entry, home)
       if (checked.dir === undefined) continue
       // A folder that exists must already be this plugin; a backup never writes into another folder.
@@ -110,6 +114,7 @@ export async function localDirs(localPluginsHere, home, ...documents) {
     else if (plugin.git === null) dirs.set(safeName(plugin.name), plugin.dir)
     else dirs.delete(safeName(plugin.name))
   }
+  if (selfName !== undefined) dirs.delete(safeName(selfName))
   return dirs
 }
 
@@ -136,6 +141,8 @@ async function walkSkill(items, root, rel, maxFileBytes, skipped) {
   for (const entry of await readdir(join(root, rel), { withFileTypes: true })) {
     if (entry.name === '.DS_Store' || entry.name === '.git' || entry.name === 'node_modules') continue
     const child = `${rel}/${entry.name}`
+    // Left out and left alone, like an oversized file: never uploaded, never deleted elsewhere.
+    if (entry.isFile() && isSecretFile(entry.name)) { skipped.add(`home/skills/${child}`); continue }
     if (entry.isDirectory()) await walkSkill(items, root, child, maxFileBytes, skipped)
     else if (entry.isFile()) {
       const info = await lstatOptional(join(root, child))

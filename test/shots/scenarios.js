@@ -58,6 +58,19 @@ const SCENARIOS = {
     // React applies the click on the next frame; then bring the local backups section to the top.
     setTimeout(() => toggle?.closest('.dgs-section')?.scrollIntoView({ block: 'start' }), 150)
   } },
+  // Restoring a local version: the dialog lists the key names and plugin sources it would write.
+  restoreVersion: { height: 860, routes: {
+    status: baseStatus, inventory,
+    'inspect-local': {
+      createdAt: minutesAgo(63), host: 'MacBook-Pro', encrypted: true, needsPassphrase: false,
+      categories: ['settings', 'secrets', 'skills', 'plugins'], items: [], plugins: ['dsh-context', '@local/dsh-screenshot'],
+      secretNames: ['ANTHROPIC_API_KEY', 'DEEPSEEK_API_KEY'],
+      pluginSources: [{ name: '@local/dsh-screenshot', source: 'https://github.com/you/dsh-screenshot.git', local: true }, { name: 'dsh-context', source: '^1.2.0' }],
+    },
+  }, after: (doc) => {
+    doc.querySelector('.dgs-disclosure')?.click()
+    setTimeout(() => { [...doc.querySelectorAll('.dgs-version button')][0]?.click() }, 150)
+  } },
   conflict: { height: 760, routes: { status: { ...baseStatus, conflicts: [{ kind: 'agents', name: 'AGENTS.md', count: 1 }] }, inventory } },
   passphrase: { height: 1720, routes: { status: baseStatus, inventory }, after: (doc) => {
     const row = doc.getElementById('dgs-passphrase'); [...row.querySelectorAll('button')].find(b => b.textContent.trim() === '更改')?.click()

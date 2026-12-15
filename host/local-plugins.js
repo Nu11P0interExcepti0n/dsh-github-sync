@@ -11,10 +11,12 @@
  */
 import { readdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { HOME, fromPortable, isDirectory, lstatOptional, toPortable } from './paths.js'
+import { HOME, fromPortable, isDirectory, isSecretFile, lstatOptional, toPortable } from './paths.js'
 import { isLocalSpec, run } from './plugins.js'
 
 const IGNORED = new Set(['.git', 'node_modules', '.DS_Store'])
+/** Folders under the home folder where a pulled plugin is never placed: apps, system state, and everything hidden. */
+const REFUSED_TOP = new Set(['library', 'applications'])
 export const LOCAL_PREFIX = 'plugins/local/'
 
 /** Folder-safe name for one package: @local/foo → local__foo. */
@@ -37,9 +39,14 @@ export function checkLocalEntry(name, entry, home, { allowLocalRemotes = false }
   if (typeof name !== 'string' || !SAFE_PACKAGE.test(name)) return refuse('package name')
   if (entry === null || typeof entry !== 'object' || typeof entry.path !== 'string') return refuse('path')
   const dir = resolve(fromPortable(entry.path))
-  // Under the home folder, never the home folder itself, nor a hidden folder at its top (~/.ssh, ~/.dsh …).
+  // Under the home folder, never the home folder itself, nor any hidden folder (~/.ssh, ~/.dsh,
+  // a/.git …), nor ~/Library or ~/Applications, nor inside an app bundle.
   const rel = dir.startsWith(`${home}/`) ? dir.slice(home.length + 1) : null
-  if (rel === null || rel === '' || rel.split('/')[0].startsWith('.') || rel.split('/').includes('..')) return refuse('path outside the home folder')
+  const parts = rel === null ? [] : rel.split('/')
+  if (rel === null || rel === '' || parts.includes('..') || parts.some(part => part.startsWith('.'))
+    || REFUSED_TOP.has(parts[0].toLowerCase()) || parts.some(part => /\.(app|bundle|framework)$/iu.test(part))) {
+    return refuse('path outside the home folder')
+  }
   if (entry.source === 'git') {
     const localRemote = allowLocalRemotes && typeof entry.url === 'string' && entry.url.startsWith(`${home}/`)
     if (typeof entry.url !== 'string' || (!SAFE_URL.test(entry.url) && !localRemote)) return refuse('remote URL')
@@ -126,8 +133,10 @@ export async function listPluginFiles(dir, maxFileBytes) {
   // Files that exist but are not uploaded (too large, a link): other computers keep theirs.
   const skipped = []
   for (const rel of candidates) {
-    if (rel.split('/').some(part => IGNORED.has(part)) || rel.endsWith('.sync-tmp')) continue
-    const info = await lstatOptional(join(dir, rel))
+      if (rel.split('/').some(part => IGNORED.has(part)) || rel.endsWith('.sync-tmp')) continue
+      // Key files stay here: plugin sources are uploaded and backed up without encryption.
+      if (isSecretFile(rel.split('/').pop())) { skipped.push(rel); continue }
+      const info = await lstatOptional(join(dir, rel))
     if (info === undefined) continue
     if (!info.isFile() || info.size > maxFileBytes) { skipped.push(rel); continue }
     files.push({ rel, executable: (info.mode & 0o111) !== 0 })

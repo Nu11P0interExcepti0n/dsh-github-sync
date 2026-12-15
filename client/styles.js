@@ -108,7 +108,7 @@ const CSS = `
 .dgs-diff-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
 .dgs-hunk{min-width:0;overflow-x:auto;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md)}
 .dgs-hunk-gap{padding:2px 0;text-align:center;font-size:12px;color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-bg-module-platform)}
-.dgs-diff-table{width:100%;border-collapse:collapse;font-family:var(--dsw-font-family-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:12px;line-height:19px}
+.dgs-diff-table{width:100%;border-collapse:collapse;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;line-height:19px}
 .dgs-diff-table td{padding:0 8px;vertical-align:top}
 .dgs-diff-table .dgs-ln{width:1%;min-width:28px;padding:0 6px;text-align:right;color:var(--dsw-alias-label-tertiary);user-select:none;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dgs-diff-table .dgs-sign{width:1%;padding:0 2px;user-select:none;color:var(--dsw-alias-label-tertiary)}
@@ -122,7 +122,7 @@ const CSS = `
 .dgs-plugin-list li[data-sign=add]{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}
 .dgs-plugin-list li[data-sign=del]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)}
 .dgs-plugin-list li[data-sign=mod]{background:var(--dsw-alias-bg-module-platform)}
-.dgs-plugin-list .dgs-sign{flex:none;width:12px;font-family:var(--dsw-font-family-mono,ui-monospace,monospace)}
+.dgs-plugin-list .dgs-sign{flex:none;width:12px;font-family:var(--ds-font-family-code,ui-monospace,monospace)}
 @media (max-width:767px){.dgs-preview{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.dgs-preview-list{max-height:180px;border-right:none;border-bottom:.5px solid var(--dsw-alias-border-l2)}}
 .dgs-modal-title{padding:20px 24px 14px;font-size:16px;font-weight:500;line-height:24px;border-bottom:.5px solid var(--dsw-alias-border-l2)}
 .dgs-modal-body{display:flex;flex-direction:column;gap:12px;min-height:0;padding:16px 24px;overflow-y:auto;font-size:14px;line-height:22px}
@@ -171,42 +171,51 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){.dgs-spin{animation:none}}
 @media (max-width:767px){.dgs-row:not([data-stack]){flex-wrap:wrap}.dgs-text{padding-right:0;flex-basis:100%}.dgs-seg{display:flex;width:100%;flex-wrap:nowrap}.dgs-seg button{flex:1 1 0;min-width:0;padding:0 4px}}
 
-/* Layout: sections are rounded cards on the panel, like the Plugins page's groups; rows inside
-   are separated by a hairline inset from the card edge, and the heading sits above the card. */
-.dgs{gap:0;padding-bottom:8px}
-.dgs-section{margin-top:24px}
-.dgs-section-head{align-items:center;padding:0 4px 8px;border-bottom:none}
-.dgs-section-title{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;line-height:20px;color:var(--dsw-alias-label-secondary)}
+/* Layout, as General settings draws it: an 18px page title, then titled groups 28px apart, each a
+   card with the settings-card fill and hairline stroke; rows inside are split by a hairline. */
+.dgs{gap:0;padding:8px 0}
+.dgs-page-title{margin:0 0 24px;font-size:18px;line-height:28px;font-weight:500;color:var(--dsw-alias-label-primary)}
+.dgs-section{margin-top:28px;gap:10px}
+.dgs-section-head{align-items:center;padding:0;border-bottom:none}
+.dgs-section-title{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;line-height:22px;color:var(--dsw-alias-label-primary)}
 .dgs-section-title svg{color:var(--dsw-alias-label-tertiary)}
-.dgs-section-body{padding:0 16px;border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-bg-module-platform)}
+.dgs-section-body{padding:0 16px;border:.5px solid var(--dsw-alias-settings-card-stroke,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill,var(--dsw-alias-bg-layer-2))}
 .dgs-section-body > .dgs-row{padding:14px 0}
 .dgs-section-body > .dgs-row:first-child{padding-top:16px}
 .dgs-section-body > .dgs-row:last-child{padding-bottom:16px}
 .dgs-row{border-bottom-color:var(--dsw-alias-border-l2)}
 .dgs-footnote{padding:2px 4px 0}
-.dgs-section > .dgs-footnote{padding:10px 4px 0}
+.dgs-section > .dgs-footnote{padding:0}
 .dgs-text{gap:2px}
 .dgs-desc{line-height:18px}
-.dgs-seg{background:var(--dsw-alias-bg-layer-2)}
-.dgs-seg button[aria-pressed=true]{background:var(--dsw-alias-bg-module-platform);box-shadow:0 0 0 .5px var(--dsw-alias-border-l3,var(--dsw-alias-border-l2))}
+/* The host's segmented control: a translucent track, the chosen segment raised on layer 1. */
+.dgs-seg{background:var(--dsw-alias-interactive-bg-hover)}
+.dgs-seg button{transition:color 120ms ease,background-color 120ms ease}
+.dgs-seg button[aria-pressed=true]{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-soft,0 0 0 .5px var(--dsw-alias-border-l3))}
+@media (prefers-reduced-motion:reduce){.dgs-seg button{transition:none}}
 
 /* Category rows: an icon tile, title, what this computer holds, and the switch. */
 .dgs-cat{align-items:flex-start}
 .dgs-cat > .dgs-actions{padding-top:8px}
-.dgs-tile{display:inline-flex;flex:none;align-items:center;justify-content:center;width:36px;height:36px;margin-right:4px;border-radius:var(--dsw-radius-lg,10px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2)}
+/* The Plugins page's icon frame: a hairline square, no fill. */
+.dgs-tile{display:inline-flex;flex:none;align-items:center;justify-content:center;box-sizing:border-box;width:36px;height:36px;margin-right:4px;border:.5px solid var(--dsw-alias-border-l3,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-lg,10px);background:transparent;color:var(--dsw-alias-label-secondary)}
 .dgs-cat[data-off] .dgs-tile{color:var(--dsw-alias-label-tertiary)}
 .dgs-cat[data-off] .dgs-detail{color:var(--dsw-alias-label-tertiary)}
 .dgs-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-.dgs-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:1px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2);font-size:12px;line-height:20px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dgs-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:1px 8px;border-radius:999px;background:var(--dsw-alias-bg-module-platform);font-size:12px;line-height:20px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dgs-chip[data-muted]{background:transparent;box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary);text-decoration:line-through;text-decoration-color:var(--dsw-alias-label-tertiary)}
 .dgs-chip[data-kind=link]::before{content:'';width:10px;height:10px;flex:none;background:currentColor;-webkit-mask:var(--dgs-link-icon) center/contain no-repeat;mask:var(--dgs-link-icon) center/contain no-repeat}
 .dgs-chip[data-warn]{color:var(--dsw-alias-state-warn-primary)}
 .dgs-more{font-size:12px;line-height:20px;color:var(--dsw-alias-label-tertiary);padding:1px 4px}
 
-/* Status card: a large state icon, the headline, the repository and next run, and the actions. */
-.dgs-card{gap:12px;margin:4px 0 0;padding:18px;border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-bg-module-platform)}
+/* Status card: a large state icon, the headline, the repository and next run, and the actions.
+   It is the page's one tinted surface, so it reads as the summary above the setting groups. */
+.dgs-card{gap:12px;margin:0;padding:18px;border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-bg-module-platform)}
 .dgs-card-main{gap:14px}
-.dgs-hero{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2)}
+.dgs-hero{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-soft,inset 0 0 0 .5px var(--dsw-alias-border-l2))}
+.dgs-hero[data-tone=warn]{color:var(--dsw-alias-state-warn-primary)}
+.dgs-hero[data-tone=error]{color:var(--dsw-alias-state-error-primary)}
+.dgs-hero[data-tone=idle]{color:var(--dsw-alias-label-tertiary)}
 .dgs-hero .dgs-dot{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;box-shadow:0 0 0 2.5px var(--dsw-alias-bg-module-platform)}
 .dgs-hero[data-tone=busy] svg{animation:dgs-spin 1.6s linear infinite}
 .dgs-card-title{font-size:15px;line-height:22px}
@@ -214,17 +223,42 @@ const CSS = `
 .dgs-card-repo .dgs-a{color:var(--dsw-alias-label-secondary);text-decoration:none}
 @media (hover:hover){.dgs-card-repo .dgs-a:hover{color:var(--dsw-alias-label-primary);text-decoration:underline}}
 .dgs-card-notices{padding-top:2px}
-.dgs-card-notices .dgs-alert{border-radius:var(--dsw-radius-lg,10px)}
+.dgs-card-notices .dgs-alert{border-radius:var(--dsw-radius-lg,10px);background:var(--dsw-alias-bg-layer-1)}
+.dgs-card-notices .dgs-alert[data-tone=warn]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,var(--dsw-alias-bg-layer-1))}
+.dgs-card-notices .dgs-alert[data-tone=error]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,var(--dsw-alias-bg-layer-1))}
 @media (prefers-reduced-motion:reduce){.dgs-hero[data-tone=busy] svg{animation:none}}
 
-/* Local backups: versions as an inset list inside the card. */
-.dgs-versions-wrap{margin:-4px 0 12px;padding:4px 12px;border:none;border-radius:var(--dsw-radius-lg,10px);background:var(--dsw-alias-bg-layer-2)}
+/* Local backups: versions as an inset list inside the card, each row with its own hover. */
+.dgs-versions-wrap{margin:-4px 0 12px;padding:4px;border:none;border-radius:var(--dsw-radius-lg,10px);background:var(--dsw-alias-bg-module-platform)}
 .dgs-section-body > .dgs-row:has(+ .dgs-versions-wrap){border-bottom:none;padding-bottom:12px}
-.dgs-version{padding:8px 0}
+.dgs-version{padding:6px 6px 6px 10px;border-bottom:none;border-radius:var(--dsw-radius-md)}
+@media (hover:hover){.dgs-version:hover{background:var(--dsw-alias-interactive-bg-hover)}}
+.dgs-version + .dgs-version{margin-top:2px}
 .dgs-version .dgs-title{font-size:13px;line-height:20px;font-variant-numeric:tabular-nums}
+.dgs-versions-more{padding:4px 0 2px 6px;margin-left:0}
 .dgs-reason{display:inline-flex;align-items:center;gap:6px}
 .dgs-reason::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-border-l3,var(--dsw-alias-label-tertiary))}
 .dgs-reason[data-reason=manual]::before{background:var(--dsw-alias-brand-primary)}
 .dgs-reason[data-reason^=before]::before{background:var(--dsw-alias-state-warn-primary)}
+.dgs-reason[data-reason=agent]::before{background:var(--dsw-alias-state-business-primary)}
 .dgs-path{font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px}
+
+/* What an import would write: names only, never values. */
+.dgs-import-list{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform)}
+.dgs-import-list .dgs-chips{margin-top:0;margin-bottom:4px}
+.dgs-import-list .dgs-chip{background:var(--dsw-alias-bg-layer-1);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2);font-family:var(--ds-font-family-code,ui-monospace,monospace)}
+.dgs-import-row{display:flex;align-items:baseline;gap:8px;min-width:0;font-size:12px;line-height:18px}
+.dgs-import-row b{flex:none;font-weight:500;color:var(--dsw-alias-label-primary)}
+.dgs-import-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,ui-monospace,monospace)}
+.dgs-import-sources{display:flex;flex-direction:column;gap:4px;max-height:132px;overflow-y:auto}
+.dgs-trust{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border-radius:var(--dsw-radius-md);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent);font-size:12px;line-height:18px;color:var(--dsw-alias-label-primary)}
+.dgs-trust svg{flex:none;margin-top:1px;color:var(--dsw-alias-state-warn-primary)}
+.dgs-option{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:var(--dsw-radius-md);cursor:pointer}
+.dgs-option[data-disabled]{cursor:default;opacity:.5}
+.dgs-option[data-locked]{cursor:default}
+.dgs-option[data-locked] input{opacity:.6}
+@media (hover:hover){.dgs-option:not([data-disabled]):not([data-locked]):hover{background:var(--dsw-alias-interactive-bg-hover)}}
+/* A notice's dismiss action sits at its trailing edge, outlined like the row actions. */
+.dgs-alert > .dgs-form-actions:last-child{justify-content:flex-end}
+.dgs-option input{flex:none;width:16px;height:16px;margin:3px 0 0;accent-color:var(--dsw-alias-brand-primary)}
 `

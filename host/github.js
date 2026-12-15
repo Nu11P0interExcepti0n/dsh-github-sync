@@ -16,8 +16,11 @@ API keys and \`.env\` values under \`secrets/\` are encrypted with your sync pas
 Edit settings in DeepSeek Harness rather than here.
 `
 
+/** The only API the token is sent to. A profile patch is synced too, so it must not redirect the token. */
+export const GITHUB_API = 'https://api.github.com'
+
 export class GitHub {
-  constructor({ token, apiBase = 'https://api.github.com', timeoutMs = 30_000, signal }) {
+  constructor({ token, apiBase = GITHUB_API, timeoutMs = 30_000, signal }) {
     this.token = token
     this.apiBase = apiBase.replace(/\/+$/u, '')
     this.timeoutMs = timeoutMs

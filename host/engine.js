@@ -86,7 +86,8 @@ export class SyncEngine {
   }
 
   async keysFor(passphrase, crypto) {
-    const id = `${crypto.salt}\0${JSON.stringify(crypto.kdf)}\0${passphrase}`
+    // The cache key holds a digest of the passphrase, not the passphrase itself.
+    const id = createHash('sha256').update(`${crypto.salt}\0${JSON.stringify(crypto.kdf)}\0${passphrase}`).digest('hex')
     if (!this.keyCache.has(id)) {
       this.keyCache.clear()
       this.keyCache.set(id, await deriveKeys(passphrase, crypto.salt, crypto.kdf))
@@ -142,7 +143,9 @@ export class SyncEngine {
       info = await gh.createRepo(repo.name)
       created = true
     }
-    if (info.private !== true) throw new SyncError('public-repo', 'The backup repository must be private.')
+    if (info.private !== true || info.visibility === 'internal' || info.visibility === 'public') {
+      throw new SyncError('public-repo', 'The backup repository must be private.')
+    }
     repo.branch = info.default_branch || 'main'
     const remote = await this.readRemote(gh, repo)
     const phrase = typeof passphrase === 'string' && passphrase !== '' ? passphrase
@@ -281,7 +284,7 @@ export class SyncEngine {
     // Source of local plugins without a remote goes to their checked folders, as in a sync.
     const here = (await localPlugins(await readProfileManifest(this.profileDir), this.profileDir, this.selfName, this.selfDir))
       .filter(plugin => !plugin.self && plugin.name !== this.selfName)
-    env.localDirs = await localDirs(here, this.userHome, categories.plugins ? body.plugins : null)
+    env.localDirs = await localDirs(here, this.userHome, this.selfName, categories.plugins ? body.plugins : null)
     const { warnings, applied } = await applyArchive(this, { body, env, categories })
     const result = {
       ok: true, kind: 'import', label, at: new Date().toISOString(), applied, warnings, backupName,

@@ -10,6 +10,9 @@ function closeButton(t, onClose, label) {
  */
 function ExportDialog({ t, status, onClose }) {
   const [choice, setChoice] = useState({ settings: true, secrets: status.hasPassphrase, skills: true, plugins: true })
+  // Encrypted by default whenever a passphrase exists; API keys force it on.
+  const [encryptChoice, setEncryptChoice] = useState(status.hasPassphrase)
+  const encrypt = status.hasPassphrase && (encryptChoice || choice.secrets)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [done, setDone] = useState(null)
@@ -21,7 +24,7 @@ function ExportDialog({ t, status, onClose }) {
     setError(null)
     try {
       const categories = CATEGORY_IDS.filter(id => choice[id]).join(',')
-      const response = await fetch(`${ROUTE}/export?categories=${encodeURIComponent(categories)}&encrypt=${choice.secrets ? '1' : '0'}`, { cache: 'no-store' })
+      const response = await fetch(`${ROUTE}/export?categories=${encodeURIComponent(categories)}&encrypt=${encrypt ? '1' : '0'}`, { cache: 'no-store' })
       if (!response.ok) {
         let data = null
         try { data = await response.json() } catch { /* not JSON */ }
@@ -52,7 +55,15 @@ function ExportDialog({ t, status, onClose }) {
       : h(React.Fragment, null,
         h('p', { className: 'dgs-modal-text' }, t('exportBody')),
         h(CategoryPicker, { t, value: choice, onChange: setChoice, available, notes }),
-        choice.secrets && h('p', { className: 'dgs-desc' }, t('exportEncrypted')),
+        // With API keys chosen, encryption is required: the box stays checked at full strength, not greyed out.
+        h('label', { className: 'dgs-option', 'data-disabled': !status.hasPassphrase ? '' : undefined, 'data-locked': status.hasPassphrase && choice.secrets ? '' : undefined },
+          h('input', {
+            type: 'checkbox', checked: encrypt, disabled: !status.hasPassphrase || choice.secrets,
+            onChange: e => setEncryptChoice(e.target.checked),
+          }),
+          h('span', { className: 'dgs-check-text' },
+            h('span', null, t('exportEncryptOption')),
+            h('span', { className: 'dgs-desc' }, !status.hasPassphrase ? t('exportEncryptNoPass') : choice.secrets ? t('exportEncryptRequired') : t('exportEncryptHint')))),
         error !== null && h('p', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error))))
 }
 
@@ -122,10 +133,21 @@ function ApplyBackupDialog({ t, source, onClose }) {
       h('input', { id: passId, className: 'dgs-input', type: 'password', value: passphrase, autoFocus: true, onChange: e => setPassphrase(e.target.value) }))
   } else if (info !== null && choice !== null) {
     const meta = [info.createdAt && formatTime(info.createdAt), info.host].filter(Boolean).join(' · ')
+    const keys = choice.secrets ? info.secretNames ?? [] : []
+    const sources = choice.plugins ? info.pluginSources ?? [] : []
     body = h(React.Fragment, null,
       h('p', { className: 'dgs-modal-text' }, t(source.kind === 'file' ? 'importBody' : 'versionRestoreBody', { meta })),
       h(CategoryPicker, { t, value: choice, onChange: setChoice, available: info.categories ?? [] }),
-      choice.plugins && info.plugins.length > 0 && h('p', { className: 'dgs-desc' }, t('importPlugins', { names: info.plugins.join(t('listSep')) })),
+      (keys.length > 0 || sources.length > 0) && h('div', { className: 'dgs-import-list' },
+        keys.length > 0 && h('div', { className: 'dgs-label' }, t('importKeys')),
+        keys.length > 0 && h(Chips, { t, items: keys.map(name => ({ label: name })), max: 12 }),
+        sources.length > 0 && h('div', { className: 'dgs-label' }, t('importSources')),
+        // Every source is listed: this is what the user checks before plugins are installed.
+        sources.length > 0 && h('div', { className: 'dgs-import-sources' }, sources.map(item => h('div', { key: item.name, className: 'dgs-import-row', title: item.source },
+          h('b', null, item.name), h('span', null, item.source))))),
+      // Fall back to names alone for a Host that does not send the sources yet.
+      choice.plugins && sources.length === 0 && info.plugins.length > 0 && h('p', { className: 'dgs-desc' }, t('importPlugins', { names: info.plugins.join(t('listSep')) })),
+      source.kind === 'file' && h('div', { className: 'dgs-trust', role: 'note' }, h(Icon, { name: 'warn', size: 14 }), h('span', null, t('importTrust'))),
       h('p', { className: 'dgs-desc' }, t('importSafety')))
   }
   const canApply = info !== null && !info.needsPassphrase && choice !== null && CATEGORY_IDS.some(id => choice[id])

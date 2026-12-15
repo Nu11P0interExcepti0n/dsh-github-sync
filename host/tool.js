@@ -38,7 +38,9 @@ export function createSyncTool(operations) {
       try {
         if (action === 'status') result = compactStatus(await operations.status())
         else if (action === 'preview') result = await operations.run('preview')
-        else if (action === 'backup') result = await operations.run('backup', { reason: 'manual' })
+        // Unlike the page's button, an agent's backup is skipped when nothing changed, so repeated
+        // calls cannot push the older versions out of the kept list.
+        else if (action === 'backup') result = await operations.run('backup', { reason: 'agent' })
         else if ((await operations.status()).pendingChoice !== null) {
           // Restoring or merging a backup made on another computer is the user's decision.
           result = { ok: false, error: { code: 'choice-pending', message: 'GitHub holds a backup from another computer. Ask the user to choose Restore from GitHub or Merge in Settings > Sync & backup.' } }

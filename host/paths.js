@@ -19,6 +19,13 @@ export const tildify = path => (path === HOME ? '~' : path.startsWith(`${HOME}/`
 
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 
+/**
+ * Files that hold keys by convention. They stay on this computer: skills and plugin sources are
+ * uploaded and backed up without encryption.
+ */
+export const isSecretFile = name => /^\.env(\..*)?$/iu.test(name) || /\.(pem|key|p12|pfx)$/iu.test(name)
+  || /^id_(rsa|dsa|ecdsa|ed25519)$/iu.test(name) || /^\.(netrc|npmrc|pypirc)$/iu.test(name)
+
 export async function readOptional(path) {
   try {
     return await readFile(path)
@@ -54,11 +61,17 @@ export async function writeAtomic(path, bytes, { mode, executable } = {}) {
   }
 }
 
-/** A synced relative path: forward slashes, no empty, `.` or `..` segments. */
+/**
+ * A synced relative path: forward slashes, no empty, `.` or `..` segments, and no `.git` or
+ * `node_modules` folder in any letter case (APFS folds case: `.GIT/config` is `.git/config`).
+ */
 export function isSafeRelative(rel) {
   if (typeof rel !== 'string' || rel === '' || rel.length > 1024 || rel.includes('\\') || rel.includes('\0')) return false
   if (rel.startsWith('/')) return false
-  return rel.split('/').every(part => part !== '' && part !== '.' && part !== '..')
+  return rel.split('/').every((part) => {
+    const folded = part.normalize('NFC').toLowerCase()
+    return part !== '' && part !== '.' && part !== '..' && folded !== '.git' && folded !== 'node_modules'
+  })
 }
 
 /** Join a synced relative path under a directory, refusing anything that escapes it. */

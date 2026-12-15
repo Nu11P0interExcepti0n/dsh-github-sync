@@ -19,6 +19,8 @@ import { pluginNames } from './plugins.js'
 
 export const EXTENSION = '.dshbackup'
 const PREFIX = 'dsh-backup-'
+/** Largest decompressed archive: well above any real backup, far below what would exhaust memory. */
+const MAX_ARCHIVE_TEXT = 512 * 1024 * 1024
 
 /** Every item of the chosen categories on this machine, as an archive body. */
 export async function snapshotBody(env) {
@@ -52,7 +54,7 @@ export async function packArchive(body, passphrase) {
 export function readHeader(bytes) {
   let document
   try {
-    document = JSON.parse(gunzipSync(bytes).toString('utf8'))
+    document = JSON.parse(gunzipSync(bytes, { maxOutputLength: MAX_ARCHIVE_TEXT }).toString('utf8'))
   } catch {
     throw new SyncError('bad-archive', 'This file is not a DeepSeek Harness backup.')
   }
@@ -61,11 +63,22 @@ export function readHeader(bytes) {
   return document
 }
 
-/** The body of an archive; an encrypted one needs its passphrase. */
+/**
+ * The body of an archive; an encrypted one needs its passphrase. This plugin never writes API
+ * keys into an unencrypted file, so any it holds came from elsewhere and are dropped.
+ */
 export async function openArchive(document, passphrase) {
-  if (document.encrypted !== true) return validate(document.body)
+  if (document.encrypted !== true) {
+    const body = validate(document.body)
+    return { ...body, secrets: {}, categories: body.categories.filter(c => c !== 'secrets') }
+  }
   if (typeof passphrase !== 'string' || passphrase === '') throw new SyncError('archive-passphrase', 'This backup is encrypted; enter its passphrase.')
-  const keys = await deriveKeys(passphrase, document.crypto.salt, document.crypto.kdf)
+  let keys
+  try {
+    keys = await deriveKeys(passphrase, document.crypto?.salt, document.crypto?.kdf)
+  } catch {
+    throw new SyncError('bad-archive', 'The backup uses encryption settings this plugin does not write.')
+  }
   let text
   try {
     text = decrypt(keys, JSON.stringify(document.box))
@@ -80,10 +93,14 @@ function validate(body) {
   for (const key of Object.keys(body.files)) {
     if (!isSafeRelative(key) || categoryOf(key) === undefined) throw new SyncError('bad-archive', `The backup holds an unexpected path: ${key}`)
   }
-  return { categories: Array.isArray(body.categories) ? body.categories : [], files: body.files, plugins: body.plugins ?? null, secrets: body.secrets ?? {} }
+  const secrets = body.secrets !== null && typeof body.secrets === 'object' ? body.secrets : {}
+  return {
+    categories: Array.isArray(body.categories) ? body.categories.filter(c => CATEGORIES.includes(c)) : [],
+    files: body.files, plugins: body.plugins ?? null, secrets,
+  }
 }
 
-/** What an archive holds, grouped for display. */
+/** What an archive holds, grouped for display, with the exact secret names and plugin sources it would write. */
 export function describeArchive(document, body) {
   const keys = [...Object.keys(body?.files ?? {}), ...Object.keys(body?.secrets ?? {}).map(id => `secret:${id}`)]
   if (body?.plugins !== null && body?.plugins !== undefined) keys.push(PLUGINS_FILE)
@@ -91,7 +108,20 @@ export function describeArchive(document, body) {
     createdAt: document.createdAt ?? null, host: document.host ?? null, encrypted: document.encrypted === true,
     categories: body?.categories ?? null, items: body === undefined ? null : summarize(keys),
     plugins: body?.plugins ? pluginNames(body.plugins) : [],
+    secretNames: Object.keys(body?.secrets ?? {}).map(id => id.split('/').slice(1).join('/')).sort(),
+    pluginSources: body?.plugins ? pluginSources(body.plugins) : [],
   }
+}
+
+/** Where each plugin of a backup would come from: an npm spec, a Git remote, or a folder. */
+function pluginSources(state) {
+  const out = []
+  for (const [name, spec] of Object.entries(state?.dependencies ?? {})) out.push({ name, source: String(spec).slice(0, 200) })
+  for (const [name, entry] of Object.entries(state?.local ?? {})) {
+    const source = entry?.source === 'git' ? String(entry.url ?? '') : String(entry?.path ?? '')
+    out.push({ name, source: source.slice(0, 200), local: true })
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name))
 }
 
 /** Move this plugin's backup files (and nothing else) from one folder to another; returns how many moved. */

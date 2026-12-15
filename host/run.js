@@ -69,7 +69,7 @@ export async function runOnce(engine, kind, options) {
   const remotePlugins = categories.plugins && !env.pluginsUnavailable && tree.has(PLUGINS_FILE)
     ? JSON.parse((await gh.blob(repo, tree.get(PLUGINS_FILE).sha)).toString('utf8'))
     : null
-  env.localDirs = await localDirs(env.localPlugins, env.userHome, remotePlugins)
+  env.localDirs = await localDirs(env.localPlugins, env.userHome, env.selfName, remotePlugins)
   env.pulledFilePlugins = filePluginNames(remotePlugins)
   const notes = [...localPluginNotes(env.localPlugins), ...literalSecretNotes(local)]
   const state = await engine.store.state()
@@ -111,6 +111,8 @@ export async function runOnce(engine, kind, options) {
   }
 
   const changesLocal = actions.some(a => a.action === 'pull' || a.action === 'delete-local' || a.action === 'apply')
+  // A repository made public (or an organization's internal one) after connecting gets nothing more.
+  if (actions.some(a => a.action === 'push' || a.action === 'delete-remote')) await assertPrivate(gh, repo)
   const backupName = changesLocal ? await engine.backupBeforeChange(settings) : null
   const remoteSecrets = keys !== undefined && tree.has(SECRETS_FILE)
     && actions.some(a => a.key.startsWith('secret:'))
@@ -165,6 +167,15 @@ export async function runOnce(engine, kind, options) {
   return result
 }
 
+/** Refuse to upload to a repository that is not private to its owner. */
+export async function assertPrivate(gh, repo) {
+  const info = await gh.repo(repo)
+  if (info === null) throw new SyncError('repo-missing', `${repo.owner}/${repo.name} does not exist, or this token cannot see it.`)
+  if (info.private !== true || info.visibility === 'internal' || info.visibility === 'public') {
+    throw new SyncError('public-repo', 'The backup repository must be private.')
+  }
+}
+
 /** Hash of the plugin list as this computer has it right now. */
 async function pluginsHashNow(env) {
   const probe = { ...env, categories: { settings: false, secrets: false, skills: false, plugins: true } }
@@ -203,6 +214,7 @@ export function hasLiteralSecret(text) {
  */
 export async function rewrapSecrets(engine, { repo, token, from, to }) {
   const gh = engine.client(token)
+  await assertPrivate(gh, repo)
   const remoteState = await engine.readRemote(gh, repo)
   const { head, treeSha, tree, manifest } = remoteState
   const crypto = manifest?.crypto

@@ -156,10 +156,17 @@ window.__ModuleLoader__.load({
         exportAction: '导出',
         exportNoPass: '需要先设置同步口令才能导出 API Key。',
         exportEncrypted: '包含 API Key 时整个文件用同步口令加密，导入时要输入口令。',
+        exportEncryptOption: '用同步口令加密文件',
+        exportEncryptHint: '设置文件里可能写着令牌，加密后只有知道口令的人能打开。包含 API Key 时总是加密。',
+        exportEncryptRequired: '包含 API Key，必须加密。',
+        exportEncryptNoPass: '设置同步口令后才能加密。',
         importTitle: '导入备份',
         importBody: '这个备份来自 {meta}。选择要导入的内容：',
         importAction: '导入',
         importPlugins: '会安装或启用：{names}',
+        importKeys: '会写入的 API Key 和变量',
+        importSources: '插件来源',
+        importTrust: '只导入你自己导出的文件：备份里的插件、插件配置和 AGENTS.md 会在这台电脑上运行。',
         importSafety: '设置和技能会替换成备份里的版本；插件和 API Key 只会补充，不会删除。导入前会先自动备份本机。',
         archiveLocked: '这个备份已加密，请输入导出时使用的同步口令。',
         versionLocked: '这个版本用以前的同步口令加密（更换口令之前做的），请输入那个口令。',
@@ -177,7 +184,7 @@ window.__ModuleLoader__.load({
         versionRestoreTitle: '恢复这个版本',
         versionRestoreBody: '备份时间 {meta}。选择要恢复的内容：',
         backupNow: '立即备份',
-        reason: { auto: '自动备份', manual: '手动备份', 'before-sync': '同步前自动备份', 'before-import': '导入前自动备份', 'before-restore': '恢复版本前自动备份' },
+        reason: { auto: '自动备份', manual: '手动备份', agent: 'Agent 备份', 'before-sync': '同步前自动备份', 'before-import': '导入前自动备份', 'before-restore': '恢复版本前自动备份' },
         foundBackupBody: '{repo} 里有 {time} 从 {host} 上传的备份。新电脑选“从 GitHub 恢复”；本机也有要保留的设置时选“合并”：只在一边有的内容两边都保留，两边不同的内容会列出来让你选用哪一边。',
         foundBackupBodyBare: '{repo} 里已有备份。新电脑选“从 GitHub 恢复”；本机也有要保留的设置时选“合并”：只在一边有的内容两边都保留，两边不同的内容会列出来让你选用哪一边。',
         offerNoPass: '没有填同步口令，这次不会恢复 API Key。需要的话先点“编辑”填入口令。',
@@ -400,10 +407,17 @@ window.__ModuleLoader__.load({
         exportAction: 'Export',
         exportNoPass: 'Set a sync passphrase first to export API keys.',
         exportEncrypted: 'With API keys included, the whole file is encrypted with the sync passphrase, which an import asks for.',
+        exportEncryptOption: 'Encrypt the file with the sync passphrase',
+        exportEncryptHint: 'Settings files can hold tokens; encrypted, only someone with the passphrase can open it. With API keys it is always encrypted.',
+        exportEncryptRequired: 'Required: the file includes API keys.',
+        exportEncryptNoPass: 'Set a sync passphrase to encrypt.',
         importTitle: 'Import backup',
         importBody: 'This backup is from {meta}. Choose what to import:',
         importAction: 'Import',
         importPlugins: 'Installs or enables: {names}',
+        importKeys: 'API keys and variables it writes',
+        importSources: 'Where plugins come from',
+        importTrust: 'Import only files you exported yourself: the backup\'s plugins, plugin settings and AGENTS.md run on this computer.',
         importSafety: 'Settings and skills are replaced with the backup\'s versions; plugins and API keys are only added, never removed. This computer is backed up first.',
         archiveLocked: 'This backup is encrypted. Enter the sync passphrase it was exported with.',
         versionLocked: 'This version is encrypted with an earlier sync passphrase (from before a change). Enter that one.',
@@ -421,7 +435,7 @@ window.__ModuleLoader__.load({
         versionRestoreTitle: 'Restore this version',
         versionRestoreBody: 'Backed up {meta}. Choose what to restore:',
         backupNow: 'Back up now',
-        reason: { auto: 'Automatic backup', manual: 'Manual backup', 'before-sync': 'Before a sync', 'before-import': 'Before an import', 'before-restore': 'Before restoring a version' },
+        reason: { auto: 'Automatic backup', manual: 'Manual backup', agent: 'By an agent', 'before-sync': 'Before a sync', 'before-import': 'Before an import', 'before-restore': 'Before restoring a version' },
         foundBackupBody: '{repo} holds a backup uploaded from {host} on {time}. On a new computer, choose Restore from GitHub. To keep this computer\'s settings too, choose Merge: items only one side has are kept on both, and items that differ are listed for you to pick a side.',
         foundBackupBodyBare: '{repo} already holds a backup. On a new computer, choose Restore from GitHub. To keep this computer\'s settings too, choose Merge: items only one side has are kept on both, and items that differ are listed for you to pick a side.',
         offerNoPass: 'No sync passphrase was entered, so API keys will not be restored. Choose Edit to add it first.',
@@ -613,7 +627,7 @@ window.__ModuleLoader__.load({
     .dgs-diff-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
     .dgs-hunk{min-width:0;overflow-x:auto;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-md)}
     .dgs-hunk-gap{padding:2px 0;text-align:center;font-size:12px;color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-bg-module-platform)}
-    .dgs-diff-table{width:100%;border-collapse:collapse;font-family:var(--dsw-font-family-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:12px;line-height:19px}
+    .dgs-diff-table{width:100%;border-collapse:collapse;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;line-height:19px}
     .dgs-diff-table td{padding:0 8px;vertical-align:top}
     .dgs-diff-table .dgs-ln{width:1%;min-width:28px;padding:0 6px;text-align:right;color:var(--dsw-alias-label-tertiary);user-select:none;font-variant-numeric:tabular-nums;white-space:nowrap}
     .dgs-diff-table .dgs-sign{width:1%;padding:0 2px;user-select:none;color:var(--dsw-alias-label-tertiary)}
@@ -627,7 +641,7 @@ window.__ModuleLoader__.load({
     .dgs-plugin-list li[data-sign=add]{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}
     .dgs-plugin-list li[data-sign=del]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)}
     .dgs-plugin-list li[data-sign=mod]{background:var(--dsw-alias-bg-module-platform)}
-    .dgs-plugin-list .dgs-sign{flex:none;width:12px;font-family:var(--dsw-font-family-mono,ui-monospace,monospace)}
+    .dgs-plugin-list .dgs-sign{flex:none;width:12px;font-family:var(--ds-font-family-code,ui-monospace,monospace)}
     @media (max-width:767px){.dgs-preview{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.dgs-preview-list{max-height:180px;border-right:none;border-bottom:.5px solid var(--dsw-alias-border-l2)}}
     .dgs-modal-title{padding:20px 24px 14px;font-size:16px;font-weight:500;line-height:24px;border-bottom:.5px solid var(--dsw-alias-border-l2)}
     .dgs-modal-body{display:flex;flex-direction:column;gap:12px;min-height:0;padding:16px 24px;overflow-y:auto;font-size:14px;line-height:22px}
@@ -676,42 +690,51 @@ window.__ModuleLoader__.load({
     @media (prefers-reduced-motion:reduce){.dgs-spin{animation:none}}
     @media (max-width:767px){.dgs-row:not([data-stack]){flex-wrap:wrap}.dgs-text{padding-right:0;flex-basis:100%}.dgs-seg{display:flex;width:100%;flex-wrap:nowrap}.dgs-seg button{flex:1 1 0;min-width:0;padding:0 4px}}
     
-    /* Layout: sections are rounded cards on the panel, like the Plugins page's groups; rows inside
-       are separated by a hairline inset from the card edge, and the heading sits above the card. */
-    .dgs{gap:0;padding-bottom:8px}
-    .dgs-section{margin-top:24px}
-    .dgs-section-head{align-items:center;padding:0 4px 8px;border-bottom:none}
-    .dgs-section-title{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;line-height:20px;color:var(--dsw-alias-label-secondary)}
+    /* Layout, as General settings draws it: an 18px page title, then titled groups 28px apart, each a
+       card with the settings-card fill and hairline stroke; rows inside are split by a hairline. */
+    .dgs{gap:0;padding:8px 0}
+    .dgs-page-title{margin:0 0 24px;font-size:18px;line-height:28px;font-weight:500;color:var(--dsw-alias-label-primary)}
+    .dgs-section{margin-top:28px;gap:10px}
+    .dgs-section-head{align-items:center;padding:0;border-bottom:none}
+    .dgs-section-title{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;line-height:22px;color:var(--dsw-alias-label-primary)}
     .dgs-section-title svg{color:var(--dsw-alias-label-tertiary)}
-    .dgs-section-body{padding:0 16px;border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-bg-module-platform)}
+    .dgs-section-body{padding:0 16px;border:.5px solid var(--dsw-alias-settings-card-stroke,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-settings-card-fill,var(--dsw-alias-bg-layer-2))}
     .dgs-section-body > .dgs-row{padding:14px 0}
     .dgs-section-body > .dgs-row:first-child{padding-top:16px}
     .dgs-section-body > .dgs-row:last-child{padding-bottom:16px}
     .dgs-row{border-bottom-color:var(--dsw-alias-border-l2)}
     .dgs-footnote{padding:2px 4px 0}
-    .dgs-section > .dgs-footnote{padding:10px 4px 0}
+    .dgs-section > .dgs-footnote{padding:0}
     .dgs-text{gap:2px}
     .dgs-desc{line-height:18px}
-    .dgs-seg{background:var(--dsw-alias-bg-layer-2)}
-    .dgs-seg button[aria-pressed=true]{background:var(--dsw-alias-bg-module-platform);box-shadow:0 0 0 .5px var(--dsw-alias-border-l3,var(--dsw-alias-border-l2))}
+    /* The host's segmented control: a translucent track, the chosen segment raised on layer 1. */
+    .dgs-seg{background:var(--dsw-alias-interactive-bg-hover)}
+    .dgs-seg button{transition:color 120ms ease,background-color 120ms ease}
+    .dgs-seg button[aria-pressed=true]{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-soft,0 0 0 .5px var(--dsw-alias-border-l3))}
+    @media (prefers-reduced-motion:reduce){.dgs-seg button{transition:none}}
     
     /* Category rows: an icon tile, title, what this computer holds, and the switch. */
     .dgs-cat{align-items:flex-start}
     .dgs-cat > .dgs-actions{padding-top:8px}
-    .dgs-tile{display:inline-flex;flex:none;align-items:center;justify-content:center;width:36px;height:36px;margin-right:4px;border-radius:var(--dsw-radius-lg,10px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2)}
+    /* The Plugins page's icon frame: a hairline square, no fill. */
+    .dgs-tile{display:inline-flex;flex:none;align-items:center;justify-content:center;box-sizing:border-box;width:36px;height:36px;margin-right:4px;border:.5px solid var(--dsw-alias-border-l3,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-lg,10px);background:transparent;color:var(--dsw-alias-label-secondary)}
     .dgs-cat[data-off] .dgs-tile{color:var(--dsw-alias-label-tertiary)}
     .dgs-cat[data-off] .dgs-detail{color:var(--dsw-alias-label-tertiary)}
     .dgs-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-    .dgs-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:1px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2);font-size:12px;line-height:20px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .dgs-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:1px 8px;border-radius:999px;background:var(--dsw-alias-bg-module-platform);font-size:12px;line-height:20px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .dgs-chip[data-muted]{background:transparent;box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary);text-decoration:line-through;text-decoration-color:var(--dsw-alias-label-tertiary)}
     .dgs-chip[data-kind=link]::before{content:'';width:10px;height:10px;flex:none;background:currentColor;-webkit-mask:var(--dgs-link-icon) center/contain no-repeat;mask:var(--dgs-link-icon) center/contain no-repeat}
     .dgs-chip[data-warn]{color:var(--dsw-alias-state-warn-primary)}
     .dgs-more{font-size:12px;line-height:20px;color:var(--dsw-alias-label-tertiary);padding:1px 4px}
     
-    /* Status card: a large state icon, the headline, the repository and next run, and the actions. */
-    .dgs-card{gap:12px;margin:4px 0 0;padding:18px;border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-bg-module-platform)}
+    /* Status card: a large state icon, the headline, the repository and next run, and the actions.
+       It is the page's one tinted surface, so it reads as the summary above the setting groups. */
+    .dgs-card{gap:12px;margin:0;padding:18px;border-radius:var(--dsw-radius-xl);background:var(--dsw-alias-bg-module-platform)}
     .dgs-card-main{gap:14px}
-    .dgs-hero{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2)}
+    .dgs-hero{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;width:44px;height:44px;border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-soft,inset 0 0 0 .5px var(--dsw-alias-border-l2))}
+    .dgs-hero[data-tone=warn]{color:var(--dsw-alias-state-warn-primary)}
+    .dgs-hero[data-tone=error]{color:var(--dsw-alias-state-error-primary)}
+    .dgs-hero[data-tone=idle]{color:var(--dsw-alias-label-tertiary)}
     .dgs-hero .dgs-dot{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;box-shadow:0 0 0 2.5px var(--dsw-alias-bg-module-platform)}
     .dgs-hero[data-tone=busy] svg{animation:dgs-spin 1.6s linear infinite}
     .dgs-card-title{font-size:15px;line-height:22px}
@@ -719,19 +742,44 @@ window.__ModuleLoader__.load({
     .dgs-card-repo .dgs-a{color:var(--dsw-alias-label-secondary);text-decoration:none}
     @media (hover:hover){.dgs-card-repo .dgs-a:hover{color:var(--dsw-alias-label-primary);text-decoration:underline}}
     .dgs-card-notices{padding-top:2px}
-    .dgs-card-notices .dgs-alert{border-radius:var(--dsw-radius-lg,10px)}
+    .dgs-card-notices .dgs-alert{border-radius:var(--dsw-radius-lg,10px);background:var(--dsw-alias-bg-layer-1)}
+    .dgs-card-notices .dgs-alert[data-tone=warn]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,var(--dsw-alias-bg-layer-1))}
+    .dgs-card-notices .dgs-alert[data-tone=error]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,var(--dsw-alias-bg-layer-1))}
     @media (prefers-reduced-motion:reduce){.dgs-hero[data-tone=busy] svg{animation:none}}
     
-    /* Local backups: versions as an inset list inside the card. */
-    .dgs-versions-wrap{margin:-4px 0 12px;padding:4px 12px;border:none;border-radius:var(--dsw-radius-lg,10px);background:var(--dsw-alias-bg-layer-2)}
+    /* Local backups: versions as an inset list inside the card, each row with its own hover. */
+    .dgs-versions-wrap{margin:-4px 0 12px;padding:4px;border:none;border-radius:var(--dsw-radius-lg,10px);background:var(--dsw-alias-bg-module-platform)}
     .dgs-section-body > .dgs-row:has(+ .dgs-versions-wrap){border-bottom:none;padding-bottom:12px}
-    .dgs-version{padding:8px 0}
+    .dgs-version{padding:6px 6px 6px 10px;border-bottom:none;border-radius:var(--dsw-radius-md)}
+    @media (hover:hover){.dgs-version:hover{background:var(--dsw-alias-interactive-bg-hover)}}
+    .dgs-version + .dgs-version{margin-top:2px}
     .dgs-version .dgs-title{font-size:13px;line-height:20px;font-variant-numeric:tabular-nums}
+    .dgs-versions-more{padding:4px 0 2px 6px;margin-left:0}
     .dgs-reason{display:inline-flex;align-items:center;gap:6px}
     .dgs-reason::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-border-l3,var(--dsw-alias-label-tertiary))}
     .dgs-reason[data-reason=manual]::before{background:var(--dsw-alias-brand-primary)}
     .dgs-reason[data-reason^=before]::before{background:var(--dsw-alias-state-warn-primary)}
+    .dgs-reason[data-reason=agent]::before{background:var(--dsw-alias-state-business-primary)}
     .dgs-path{font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px}
+    
+    /* What an import would write: names only, never values. */
+    .dgs-import-list{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform)}
+    .dgs-import-list .dgs-chips{margin-top:0;margin-bottom:4px}
+    .dgs-import-list .dgs-chip{background:var(--dsw-alias-bg-layer-1);box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l2);font-family:var(--ds-font-family-code,ui-monospace,monospace)}
+    .dgs-import-row{display:flex;align-items:baseline;gap:8px;min-width:0;font-size:12px;line-height:18px}
+    .dgs-import-row b{flex:none;font-weight:500;color:var(--dsw-alias-label-primary)}
+    .dgs-import-row span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary);font-family:var(--ds-font-family-code,ui-monospace,monospace)}
+    .dgs-import-sources{display:flex;flex-direction:column;gap:4px;max-height:132px;overflow-y:auto}
+    .dgs-trust{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border-radius:var(--dsw-radius-md);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent);font-size:12px;line-height:18px;color:var(--dsw-alias-label-primary)}
+    .dgs-trust svg{flex:none;margin-top:1px;color:var(--dsw-alias-state-warn-primary)}
+    .dgs-option{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:var(--dsw-radius-md);cursor:pointer}
+    .dgs-option[data-disabled]{cursor:default;opacity:.5}
+    .dgs-option[data-locked]{cursor:default}
+    .dgs-option[data-locked] input{opacity:.6}
+    @media (hover:hover){.dgs-option:not([data-disabled]):not([data-locked]):hover{background:var(--dsw-alias-interactive-bg-hover)}}
+    /* A notice's dismiss action sits at its trailing edge, outlined like the row actions. */
+    .dgs-alert > .dgs-form-actions:last-child{justify-content:flex-end}
+    .dgs-option input{flex:none;width:16px;height:16px;margin:3px 0 0;accent-color:var(--dsw-alias-brand-primary)}
     `
 
     // Fragment of client.js: line icons in the host's outline style (16 × 16, 1.3 stroke, round caps).
@@ -1316,6 +1364,9 @@ window.__ModuleLoader__.load({
      */
     function ExportDialog({ t, status, onClose }) {
       const [choice, setChoice] = useState({ settings: true, secrets: status.hasPassphrase, skills: true, plugins: true })
+      // Encrypted by default whenever a passphrase exists; API keys force it on.
+      const [encryptChoice, setEncryptChoice] = useState(status.hasPassphrase)
+      const encrypt = status.hasPassphrase && (encryptChoice || choice.secrets)
       const [busy, setBusy] = useState(false)
       const [error, setError] = useState(null)
       const [done, setDone] = useState(null)
@@ -1327,7 +1378,7 @@ window.__ModuleLoader__.load({
         setError(null)
         try {
           const categories = CATEGORY_IDS.filter(id => choice[id]).join(',')
-          const response = await fetch(`${ROUTE}/export?categories=${encodeURIComponent(categories)}&encrypt=${choice.secrets ? '1' : '0'}`, { cache: 'no-store' })
+          const response = await fetch(`${ROUTE}/export?categories=${encodeURIComponent(categories)}&encrypt=${encrypt ? '1' : '0'}`, { cache: 'no-store' })
           if (!response.ok) {
             let data = null
             try { data = await response.json() } catch { /* not JSON */ }
@@ -1358,7 +1409,15 @@ window.__ModuleLoader__.load({
           : h(React.Fragment, null,
             h('p', { className: 'dgs-modal-text' }, t('exportBody')),
             h(CategoryPicker, { t, value: choice, onChange: setChoice, available, notes }),
-            choice.secrets && h('p', { className: 'dgs-desc' }, t('exportEncrypted')),
+            // With API keys chosen, encryption is required: the box stays checked at full strength, not greyed out.
+            h('label', { className: 'dgs-option', 'data-disabled': !status.hasPassphrase ? '' : undefined, 'data-locked': status.hasPassphrase && choice.secrets ? '' : undefined },
+              h('input', {
+                type: 'checkbox', checked: encrypt, disabled: !status.hasPassphrase || choice.secrets,
+                onChange: e => setEncryptChoice(e.target.checked),
+              }),
+              h('span', { className: 'dgs-check-text' },
+                h('span', null, t('exportEncryptOption')),
+                h('span', { className: 'dgs-desc' }, !status.hasPassphrase ? t('exportEncryptNoPass') : choice.secrets ? t('exportEncryptRequired') : t('exportEncryptHint')))),
             error !== null && h('p', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error))))
     }
     
@@ -1428,10 +1487,21 @@ window.__ModuleLoader__.load({
           h('input', { id: passId, className: 'dgs-input', type: 'password', value: passphrase, autoFocus: true, onChange: e => setPassphrase(e.target.value) }))
       } else if (info !== null && choice !== null) {
         const meta = [info.createdAt && formatTime(info.createdAt), info.host].filter(Boolean).join(' · ')
+        const keys = choice.secrets ? info.secretNames ?? [] : []
+        const sources = choice.plugins ? info.pluginSources ?? [] : []
         body = h(React.Fragment, null,
           h('p', { className: 'dgs-modal-text' }, t(source.kind === 'file' ? 'importBody' : 'versionRestoreBody', { meta })),
           h(CategoryPicker, { t, value: choice, onChange: setChoice, available: info.categories ?? [] }),
-          choice.plugins && info.plugins.length > 0 && h('p', { className: 'dgs-desc' }, t('importPlugins', { names: info.plugins.join(t('listSep')) })),
+          (keys.length > 0 || sources.length > 0) && h('div', { className: 'dgs-import-list' },
+            keys.length > 0 && h('div', { className: 'dgs-label' }, t('importKeys')),
+            keys.length > 0 && h(Chips, { t, items: keys.map(name => ({ label: name })), max: 12 }),
+            sources.length > 0 && h('div', { className: 'dgs-label' }, t('importSources')),
+            // Every source is listed: this is what the user checks before plugins are installed.
+            sources.length > 0 && h('div', { className: 'dgs-import-sources' }, sources.map(item => h('div', { key: item.name, className: 'dgs-import-row', title: item.source },
+              h('b', null, item.name), h('span', null, item.source))))),
+          // Fall back to names alone for a Host that does not send the sources yet.
+          choice.plugins && sources.length === 0 && info.plugins.length > 0 && h('p', { className: 'dgs-desc' }, t('importPlugins', { names: info.plugins.join(t('listSep')) })),
+          source.kind === 'file' && h('div', { className: 'dgs-trust', role: 'note' }, h(Icon, { name: 'warn', size: 14 }), h('span', null, t('importTrust'))),
           h('p', { className: 'dgs-desc' }, t('importSafety')))
       }
       const canApply = info !== null && !info.needsPassphrase && choice !== null && CATEGORY_IDS.some(id => choice[id])
@@ -1740,7 +1810,7 @@ window.__ModuleLoader__.load({
       const [passOpen, setPassOpen] = useState(false)
     
       if (status === undefined) {
-        return h('div', { className: 'dgs' }, h('div', { className: 'dgs-card' }, h('div', { className: 'dgs-card-main' }, h('div', { className: 'dgs-text' },
+        return h('div', { className: 'dgs' }, h('h2', { className: 'dgs-page-title' }, t('nav')), h('div', { className: 'dgs-card' }, h('div', { className: 'dgs-card-main' }, h('div', { className: 'dgs-text' },
           h('div', { className: 'dgs-card-title' }, t('title')),
           h('div', { className: 'dgs-desc', 'data-error': pollError === undefined ? undefined : '' }, pollError === undefined ? t('loading') : errorText(t, pollError))))))
       }
@@ -1832,7 +1902,7 @@ window.__ModuleLoader__.load({
               h('p', null, t('warnings')),
               h('ul', { className: 'dgs-list' }, warnings.slice(0, 8).map((w, i) => h('li', { key: i }, warningText(t, w))))),
             notes.length > 0 && h('ul', { className: 'dgs-list' }, notes.map((note, i) => h('li', { key: i }, noteText(t, note)))),
-            h('div', { className: 'dgs-form-actions' }, h(LinkButton, { variant: 'ghost', onClick: guard(async () => statusStore.set(await api('dismiss-result'))) }, t('ok')))))
+            h('div', { className: 'dgs-form-actions' }, h(LinkButton, { onClick: guard(async () => statusStore.set(await api('dismiss-result'))) }, t('ok')))))
         }
       }
     
@@ -1910,6 +1980,7 @@ window.__ModuleLoader__.load({
       }
     
       return h('div', { className: 'dgs' },
+        h('h2', { className: 'dgs-page-title' }, t('nav')),
         h(StatusCard, {
           t, status, busy, running, editing, notices,
           onSync: operate('sync'), onEdit: () => setEditing(!editing), onConnect: () => setEditing(true),

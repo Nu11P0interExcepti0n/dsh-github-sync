@@ -121,7 +121,7 @@ export class Store {
     pick('backupKeep', BACKUP_KEEP)
     if (patch.categories !== undefined) {
       for (const [category, on] of Object.entries(patch.categories)) {
-        if (!(category in DEFAULT_SETTINGS.categories)) throw new RangeError(`unknown category ${category}`)
+        if (!Object.hasOwn(DEFAULT_SETTINGS.categories, category)) throw new RangeError(`unknown category ${category}`)
         if (typeof on !== 'boolean') throw new TypeError(`${category} must be a boolean`)
         next.categories[category] = on
       }

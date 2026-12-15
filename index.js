@@ -23,7 +23,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describeArchive, moveBackups, openArchive, packArchive, readHeader, snapshotBody, EXTENSION } from './host/archive.js'
 import { SyncEngine, SyncError } from './host/engine.js'
-import { GitHubError } from './host/github.js'
+import { GITHUB_API, GitHubError } from './host/github.js'
 import { CATEGORIES, summarize } from './host/items.js'
 import { dshHome, stamp, tildify } from './host/paths.js'
 import { fingerprint, inventory } from './host/inventory.js'
@@ -67,8 +67,11 @@ export function apply(ctx, config = {}) {
   const home = dshHome()
   const profileDir = process.env.DSH_PROFILE_DIR || join(home, 'profiles', process.env.DSH_PROFILE || 'desktop')
   const store = new Store(join(home, 'storages', 'github-sync'), ctx.credentials)
+  // The token only ever goes to GitHub's API: profile patches are synced, so a configured
+  // apiBase pulled from another computer could otherwise send the token anywhere.
+  if (config.apiBase !== undefined && config.apiBase !== GITHUB_API) ctx.logger?.warn?.('github-sync: apiBase is fixed to', GITHUB_API)
   const options = {
-    apiBase: config.apiBase ?? 'https://api.github.com',
+    apiBase: GITHUB_API,
     requestTimeoutMs: config.requestTimeoutMs ?? 30_000,
     maxFileBytes: config.maxFileBytes ?? 5 * 1024 * 1024,
     startupDelayMs: config.startupDelayMs ?? 30_000,
@@ -148,6 +151,12 @@ export function apply(ctx, config = {}) {
     return { document, passphrase }
   }
 
+  /** An archive's API keys minus the names this computer never syncs. */
+  async function withoutExcluded(body) {
+    const skip = new Set((await store.settings()).excludeSecrets)
+    return { ...body, secrets: Object.fromEntries(Object.entries(body.secrets ?? {}).filter(([id]) => !skip.has(id.split('/').slice(1).join('/')))) }
+  }
+
   const routes = [
     ['status', 'GET', () => status()],
     ['inventory', 'GET', async () => {
@@ -223,9 +232,11 @@ export function apply(ctx, config = {}) {
       const categories = parseCategories(params.get('categories') ?? '')
       const settings = await store.settings()
       const secrets = await store.secrets()
-      const encrypt = params.get('encrypt') === '1'
+      const hasPassphrase = typeof secrets.passphrase === 'string' && secrets.passphrase !== ''
+      // API keys are only exported encrypted. Without API keys, encryption is the user's choice.
+      const encrypt = params.get('encrypt') === '1' || (categories.secrets && hasPassphrase)
       if (categories.secrets && !encrypt) categories.secrets = false
-      if (encrypt && !(typeof secrets.passphrase === 'string' && secrets.passphrase !== '')) {
+      if (encrypt && !hasPassphrase) {
         throw new SyncError('need-passphrase', 'Set a sync passphrase to export API keys.')
       }
       const env = current.env(settings, categories)
@@ -242,12 +253,12 @@ export function apply(ctx, config = {}) {
     ['inspect', 'POST', async (request) => {
       const { document, passphrase } = await readArchiveRequest(request)
       if (document.encrypted && passphrase === '') return { ...describeArchive(document, undefined), needsPassphrase: true }
-      return { ...describeArchive(document, await openArchive(document, passphrase)), needsPassphrase: false }
+      return { ...describeArchive(document, await withoutExcluded(await openArchive(document, passphrase))), needsPassphrase: false }
     }],
     ['import', 'POST', async (request) => {
       const { document, passphrase } = await readArchiveRequest(request)
       const categories = parseCategories(new URL(request.url).searchParams.get('categories') ?? '')
-      const body = await openArchive(document, passphrase)
+      const body = await withoutExcluded(await openArchive(document, passphrase))
       return run('apply-archive', { body, categories, label: 'file' })
     }],
     ['restore-local', 'POST', async (request) => {
@@ -257,7 +268,7 @@ export function apply(ctx, config = {}) {
       const document = readHeader(await current.localBackups(settings).read(String(input.name ?? '')))
       const categories = parseCategories(input.categories ?? '')
       const secrets = await store.secrets()
-      const body = await openArchive(document, typeof input.passphrase === 'string' && input.passphrase !== '' ? input.passphrase : secrets.passphrase)
+      const body = await withoutExcluded(await openArchive(document, typeof input.passphrase === 'string' && input.passphrase !== '' ? input.passphrase : secrets.passphrase))
       return run('apply-archive', { body, categories, label: input.name })
     }],
     ['inspect-local', 'POST', async (request) => {
@@ -268,7 +279,7 @@ export function apply(ctx, config = {}) {
       const typed = typeof input.passphrase === 'string' && input.passphrase !== ''
       const passphrase = typed ? input.passphrase : secrets.passphrase
       try {
-        return { ...describeArchive(document, await openArchive(document, passphrase)), needsPassphrase: false }
+        return { ...describeArchive(document, await withoutExcluded(await openArchive(document, passphrase))), needsPassphrase: false }
       } catch (error) {
         const locked = error?.code === 'archive-passphrase' || error?.code === 'wrong-passphrase'
         // The saved passphrase did not open it (an older one, before a change): ask. A typed one that fails is an error.
@@ -288,9 +299,9 @@ export function apply(ctx, config = {}) {
     ['reveal', 'POST', async () => {
       const dir = store.backupsDir(await store.settings())
       await mkdir(dir, { recursive: true })
-      // Opening a folder that is an app or another bundle would launch it; show it in Finder instead.
-      const bundle = /\.(app|bundle|framework|plugin|prefpane|kext|appex|qlgenerator|saver)$/iu.test(dir)
-      await new Promise((resolve) => { execFile('/usr/bin/open', bundle ? ['-R', dir] : [dir], () => resolve()) })
+      // Select the folder in Finder: `open <folder>` launches it when it is a bundle of any kind.
+      // The path is absolute (settings refuse anything else), so it is never read as an option.
+      await new Promise((resolve) => { execFile('/usr/bin/open', ['-R', dir], () => resolve()) })
       return { ok: true }
     }],
   ]

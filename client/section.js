@@ -15,7 +15,7 @@ function SyncSection({ t }) {
   const [passOpen, setPassOpen] = useState(false)
 
   if (status === undefined) {
-    return h('div', { className: 'dgs' }, h('div', { className: 'dgs-card' }, h('div', { className: 'dgs-card-main' }, h('div', { className: 'dgs-text' },
+    return h('div', { className: 'dgs' }, h('h2', { className: 'dgs-page-title' }, t('nav')), h('div', { className: 'dgs-card' }, h('div', { className: 'dgs-card-main' }, h('div', { className: 'dgs-text' },
       h('div', { className: 'dgs-card-title' }, t('title')),
       h('div', { className: 'dgs-desc', 'data-error': pollError === undefined ? undefined : '' }, pollError === undefined ? t('loading') : errorText(t, pollError))))))
   }
@@ -107,7 +107,7 @@ function SyncSection({ t }) {
           h('p', null, t('warnings')),
           h('ul', { className: 'dgs-list' }, warnings.slice(0, 8).map((w, i) => h('li', { key: i }, warningText(t, w))))),
         notes.length > 0 && h('ul', { className: 'dgs-list' }, notes.map((note, i) => h('li', { key: i }, noteText(t, note)))),
-        h('div', { className: 'dgs-form-actions' }, h(LinkButton, { variant: 'ghost', onClick: guard(async () => statusStore.set(await api('dismiss-result'))) }, t('ok')))))
+        h('div', { className: 'dgs-form-actions' }, h(LinkButton, { onClick: guard(async () => statusStore.set(await api('dismiss-result'))) }, t('ok')))))
     }
   }
 
@@ -185,6 +185,7 @@ function SyncSection({ t }) {
   }
 
   return h('div', { className: 'dgs' },
+    h('h2', { className: 'dgs-page-title' }, t('nav')),
     h(StatusCard, {
       t, status, busy, running, editing, notices,
       onSync: operate('sync'), onEdit: () => setEditing(!editing), onConnect: () => setEditing(true),
