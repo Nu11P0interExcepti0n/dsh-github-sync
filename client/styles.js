@@ -25,7 +25,7 @@ const CSS = `
 .dgs-obtn-md{height:32px;padding:0 14px;font-size:14px;line-height:22px;border-radius:var(--dsw-radius-md)}
 .dgs-modal-footer > .dgs-link:first-child{margin-right:auto}
 .dgs-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-foreground,#fff);font:inherit;font-size:14px;line-height:22px;cursor:pointer;white-space:nowrap}
-.dgs-btn:disabled{opacity:.5;cursor:default}
+.dgs-btn:disabled{opacity:.4;cursor:not-allowed}
 @media (hover:hover){.dgs-btn:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover,var(--dsw-alias-brand-primary))}}
 .dgs-seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;flex:none;gap:2px;padding:4px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover)}
 .dgs-seg button{height:28px;padding:0 14px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:500;line-height:20px;cursor:pointer;white-space:nowrap}
@@ -39,6 +39,11 @@ const CSS = `
 .dgs-input{box-sizing:border-box;width:100%;height:34px;padding:0 12px;border:.5px solid var(--dsw-alias-border-l4,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font:inherit;font-size:13px}
 .dgs-input::placeholder{color:var(--dsw-alias-label-tertiary)}
 .dgs-form-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
+/* One height per group, as the host sizes side-by-side actions: a primary button that sits beside
+   the 28px row buttons (outline, ghost) takes their height, padding and radius instead of standing
+   4px taller. Dialog footers pair it with the 32px -md buttons and keep the larger size. */
+.dgs-form-actions > .dgs-btn,
+.dgs-card-main > .dgs-actions > .dgs-btn{height:28px;padding:0 12px;border-radius:var(--dsw-radius-sm);font-size:13px;line-height:20px}
 .dgs-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:20px}
 .dgs-list li::before{content:'·';margin-right:6px;color:var(--dsw-alias-label-tertiary)}
 .dgs-group{font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary);margin-top:6px}
