@@ -21,7 +21,8 @@ export function fakeGitHub() {
     return res(404, { message: p }) }
   // write: a commit made outside the plugin (another tool, or someone tampering with the repository).
   const write = (path, text) => { const buf = Buffer.from(text), s = bsha(buf); blobs.set(s, buf); const mp = new Map(trees.get(commits.get(head))); mp.set(path, { sha: s, mode: '100644' }); const t = sha('t' + n++); trees.set(t, mp); const c = sha('c' + n++); commits.set(c, t); head = c }
-  return { files: () => [...trees.get(commits.get(head)).keys()].sort(), read: path => blobs.get(trees.get(commits.get(head)).get(path).sha).toString('utf8'), write }
+  const remove = (path) => { const mp = new Map(trees.get(commits.get(head))); mp.delete(path); const t = sha('t' + n++); trees.set(t, mp); const c = sha('c' + n++); commits.set(c, t); head = c }
+  return { files: () => [...trees.get(commits.get(head)).keys()].sort(), read: path => blobs.get(trees.get(commits.get(head)).get(path).sha).toString('utf8'), write, remove }
 }
 export class FakeCredentials {
   constructor(home) { this.home = home; this.records = new Map() }

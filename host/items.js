@@ -211,8 +211,12 @@ export async function collectLocal(env, keys) {
   return items
 }
 
-/** Remote items in the selected categories, from the commit tree and the manifest's secret hashes. */
-export function collectRemote(tree, manifest, env) {
+/**
+ * Remote items in the selected categories, from the commit tree and the secret hashes.
+ * @param secretHashes - id → HMAC computed from the decrypted secrets file. The manifest's own
+ *   list is plain JSON anyone with write access can edit, so it is only used when none is given.
+ */
+export function collectRemote(tree, manifest, env, secretHashes) {
   const items = new Map()
   for (const [path, entry] of tree) {
     if (path === MANIFEST || path === SECRETS_FILE || path === 'README.md') continue
@@ -221,7 +225,7 @@ export function collectRemote(tree, manifest, env) {
   }
   if (env.categories.secrets !== false) {
     const skip = new Set(env.excludeSecrets)
-    for (const [id, hash] of Object.entries(manifest?.secrets ?? {})) {
+    for (const [id, hash] of Object.entries(secretHashes ?? manifest?.secrets ?? {})) {
       if (!skip.has(id.split('/')[1])) items.set(`secret:${id}`, { key: `secret:${id}`, hash })
     }
   }

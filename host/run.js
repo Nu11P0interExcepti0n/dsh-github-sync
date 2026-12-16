@@ -12,10 +12,32 @@ import { computePlan, nextBase } from './plan.js'
 import { unionPluginState } from './plugins.js'
 import { previewDetails } from './preview.js'
 import { applyPulls } from './pull.js'
+import { isSecretId } from './secrets.js'
 import { repoKey } from './store.js'
 
 const MANIFEST_CORE = ['format', 'crypto', 'secrets']
 const core = manifest => (manifest === null ? null : Object.fromEntries(MANIFEST_CORE.map(key => [key, manifest[key] ?? null])))
+
+/**
+ * The API keys on GitHub, decrypted. GCM authenticates the file, so what it holds, unlike the
+ * manifest's plain list of hashes, cannot be changed without the passphrase.
+ * @returns the id → value map, or null when GitHub has no secrets file.
+ */
+async function readRemoteSecrets(gh, repo, tree, keys) {
+  if (!tree.has(SECRETS_FILE)) return null
+  let plain
+  try {
+    plain = JSON.parse(decrypt(keys, await gh.blob(repo, tree.get(SECRETS_FILE).sha)))
+  } catch (error) {
+    if (error?.name === 'GitHubError') throw error
+    throw new SyncError('secrets-damaged', 'The encrypted API keys on GitHub cannot be read with this passphrase; they were left alone.')
+  }
+  const out = {}
+  if (plain !== null && typeof plain === 'object') {
+    for (const [id, value] of Object.entries(plain)) if (isSecretId(id) && typeof value === 'string') out[id] = value
+  }
+  return out
+}
 
 /**
  * What another computer cannot get from a linked plugin: commits not pushed, or files not
@@ -59,11 +81,25 @@ export async function runOnce(engine, kind, options) {
   const env = engine.env(settings, categories)
   env.optionalBundles = await engine.optionalBundles()
   const local = await collectLocal(env, keys)
-  const remote = collectRemote(tree, manifest, env)
+  const state = await engine.store.state()
+  const base = state.repo === repoKey(repo) && state.base !== undefined ? new Map(Object.entries(state.base)) : null
+  // The remote key set comes from the authenticated secrets file, never from the manifest alone.
+  const decrypted = keys === undefined ? null : await readRemoteSecrets(gh, repo, tree, keys)
+  const secretHashes = keys === undefined ? undefined
+    : Object.fromEntries(Object.entries(decrypted ?? {}).map(([id, value]) => [id, secretHash(keys, id, value)]))
+  const remote = collectRemote(tree, manifest, env, secretHashes)
   // Items this run cannot judge stay out of the plan on both sides and keep their base: files
   // here that were not collected (too large, a link), and plugins while DSH's bundle list is unreadable.
   const frozen = new Set(env.skippedKeys)
   if (env.pluginsUnavailable) for (const key of remote.keys()) if (categoryOf(key) === 'plugins') frozen.add(key)
+  // Once written, the secrets file is never removed. When it is missing although keys were synced
+  // (or the manifest lists some), reading that as "every key was deleted" would remove them here
+  // and on every other computer: the keys are left out of this run instead.
+  const secretsMissing = keys !== undefined && decrypted === null
+    && (Object.keys(manifest?.secrets ?? {}).length > 0 || [...(base?.keys() ?? [])].some(key => key.startsWith('secret:')))
+  if (secretsMissing) {
+    for (const key of [...local.keys(), ...remote.keys(), ...(base?.keys() ?? [])]) if (key.startsWith('secret:')) frozen.add(key)
+  }
   for (const key of frozen) { local.delete(key); remote.delete(key) }
   // Pulled plugin sources are written to the folders the plugin lists name.
   const remotePlugins = categories.plugins && !env.pluginsUnavailable && tree.has(PLUGINS_FILE)
@@ -72,8 +108,7 @@ export async function runOnce(engine, kind, options) {
   env.localDirs = await localDirs(env.localPlugins, env.userHome, env.selfName, remotePlugins)
   env.pulledFilePlugins = filePluginNames(remotePlugins)
   const notes = [...localPluginNotes(env.localPlugins), ...literalSecretNotes(local)]
-  const state = await engine.store.state()
-  const base = state.repo === repoKey(repo) && state.base !== undefined ? new Map(Object.entries(state.base)) : null
+  if (secretsMissing) notes.push({ code: 'secrets-missing', name: SECRETS_FILE })
   // resolve picks one side for the saved conflicts; a merge given a choice picks it for every item that differs.
   let choices
   let choiceForAll
@@ -114,10 +149,7 @@ export async function runOnce(engine, kind, options) {
   // A repository made public (or an organization's internal one) after connecting gets nothing more.
   if (actions.some(a => a.action === 'push' || a.action === 'delete-remote')) await assertPrivate(gh, repo)
   const backupName = changesLocal ? await engine.backupBeforeChange(settings) : null
-  const remoteSecrets = keys !== undefined && tree.has(SECRETS_FILE)
-    && actions.some(a => a.key.startsWith('secret:'))
-    ? JSON.parse(decrypt(keys, await gh.blob(repo, tree.get(SECRETS_FILE).sha)))
-    : {}
+  const remoteSecrets = decrypted ?? {}
   const head = await push(engine, gh, repo, { remoteState, local, actions, keys, remoteSecrets })
   const source = {
     readFile: key => gh.blob(repo, remote.get(key).sha),
@@ -154,15 +186,16 @@ export async function runOnce(engine, kind, options) {
   }
   // A routine sync that only repeats notes the user already closed (an unpushed plugin, no
   // passphrase) stays closed; anything new, a warning, or a pull that needs a reload shows again.
-  // Read again: the backup taken above, the schedule clock and a closed notice changed it meanwhile.
-  const latest = await engine.store.state()
+  // Applied to the latest state: the backup taken above, the schedule clock and a closed notice changed it meanwhile.
   result.noteKey = JSON.stringify([notes, result.secretsSkipped])
-  if (kind === 'sync' && warnings.length === 0 && !result.reloadSuggested
-    && latest.lastResult?.dismissed === true && latest.lastResult.noteKey === result.noteKey) result.dismissed = true
-  // Any completed sync settles the choice about a backup made elsewhere; pendingChoice is not carried over.
-  await engine.store.saveState({
-    ...latest, pendingChoice: undefined,
-    repo: repoKey(repo), head, base: Object.fromEntries(nextHashes), conflicts, lastSync: result.at, lastResult: result,
+  await engine.store.updateState((latest) => {
+    if (kind === 'sync' && warnings.length === 0 && !result.reloadSuggested
+      && latest.lastResult?.dismissed === true && latest.lastResult.noteKey === result.noteKey) result.dismissed = true
+    // Any completed sync settles the choice about a backup made elsewhere; pendingChoice is not carried over.
+    return {
+      ...latest, pendingChoice: undefined,
+      repo: repoKey(repo), head, base: Object.fromEntries(nextHashes), conflicts, lastSync: result.at, lastResult: result,
+    }
   })
   return result
 }
@@ -240,12 +273,12 @@ export async function rewrapSecrets(engine, { repo, token, from, to }) {
   const commit = await gh.createCommit(repo, `Change sync passphrase from ${hostname()}`, await gh.createTree(repo, treeSha, entries), [head])
   await gh.updateRef(repo, commit)
   // The stored base holds the old hashes; rewrite them so the next sync sees no change.
-  const state = await engine.store.state()
-  if (state.base !== undefined) {
+  await engine.store.updateState((state) => {
+    if (state.base === undefined) return undefined
     const base = { ...state.base }
     for (const [id, hash] of Object.entries(hashes)) if (base[`secret:${id}`] !== undefined) base[`secret:${id}`] = hash
-    await engine.store.saveState({ ...state, base, head: commit })
-  }
+    return { ...state, base, head: commit }
+  })
   engine.keyCache.clear()
   return true
 }

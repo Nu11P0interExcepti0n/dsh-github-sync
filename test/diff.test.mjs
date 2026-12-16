@@ -44,9 +44,9 @@ try {
   fakeGitHub()
   const A = await machine(T, 'A', { deps: { 'dsh-context': '^0.91.0' }, bundles: ['base', 'dsh-context', 'cua'],
     patch: `- id: ui-theme\n  config:\n    fontSize: 16\n    path: ${join(homedir(), 'Documents', 'x')}\n`, agents: 'rule one\nrule two\n', creds: { K: 'secret-value-123' } })
-  await A.engine.connect({ token: 't', passphrase: 'pass-word' }); await A.engine.run('sync')
+  await A.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await A.engine.run('sync')
   const B = await machine(T, 'B', { deps: { 'b-tool': '^1.0.0' }, bundles: ['base', 'b-tool'], agents: 'rule one\nrule 2\nrule three\n' })
-  await B.engine.connect({ token: 't', passphrase: 'pass-word' })
+  await B.engine.connect({ token: 't', passphrase: 'pass-word-12' })
   const p = await B.engine.run('preview', { details: true })
   const byKind = Object.fromEntries(p.details.map(x => [x.kind, x]))
   // AGENTS.md differs with no shared history: a conflict shown GitHub → this computer

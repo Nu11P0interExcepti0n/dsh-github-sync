@@ -16,9 +16,9 @@ try {
   {
     const gh = fakeGitHub()
     const A = await machine(T, 'm1a', { deps: { 'b-only': '^1.0.0' }, bundles: ['base', 'b-only'] })
-    await A.engine.connect({ token: 't', passphrase: 'pass-word' }); await A.engine.run('sync')
+    await A.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await A.engine.run('sync')
     const B = await machine(T, 'm1b', { deps: { 'a-only': '^1.0.0' }, bundles: ['base', 'a-only'], fail: true })
-    await B.engine.connect({ token: 't', passphrase: 'pass-word' })
+    await B.engine.connect({ token: 't', passphrase: 'pass-word-12' })
     await B.engine.run('merge')
     // B could not install b-only; its next sync must not upload a list without b-only.
     await B.engine.run('sync')
@@ -30,9 +30,9 @@ try {
   {
     fakeGitHub()
     const A = await machine(T, 'm2c', { skills: { base: 'x\n' } })
-    await A.engine.connect({ token: 't', passphrase: 'pass-word' }); await A.engine.run('sync')
+    await A.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await A.engine.run('sync')
     const B = await machine(T, 'm2d', {})
-    await B.engine.connect({ token: 't', passphrase: 'pass-word' }); await B.engine.run('restore')
+    await B.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await B.engine.run('restore')
     await B.store.updateSettings({ mode: 'backup-only' })
     await mkdir(join(A.home, 'skills', 'fresh'), { recursive: true }); await writeFile(skill(A, 'fresh'), 'new\n'); await A.engine.run('sync')
     await B.engine.run('sync')
@@ -46,9 +46,9 @@ try {
   {
     fakeGitHub()
     const A = await machine(T, 'm3a', { skills: { s: 'v1\n' } })
-    await A.engine.connect({ token: 't', passphrase: 'pass-word' }); await A.engine.run('sync')
+    await A.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await A.engine.run('sync')
     const B = await machine(T, 'm3b', {})
-    await B.engine.connect({ token: 't', passphrase: 'pass-word' }); await B.engine.run('restore')
+    await B.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await B.engine.run('restore')
     await rm(join(A.home, 'skills', 's'), { recursive: true }); await A.engine.run('sync')
     await rm(join(B.home, 'skills', 's'), { recursive: true }, ); await B.engine.run('sync')
     await mkdir(join(A.home, 'skills', 's'), { recursive: true }); await writeFile(skill(A, 's'), 'v1\n'); await A.engine.run('sync')
@@ -62,9 +62,9 @@ try {
   {
     const gh = fakeGitHub()
     const A = await machine(T, 'm4a', { skills: { foo: 'x\n' } })
-    await A.engine.connect({ token: 't', passphrase: 'pass-word' }); await A.engine.run('sync')
+    await A.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await A.engine.run('sync')
     const B = await machine(T, 'm4b', {})
-    await B.engine.connect({ token: 't', passphrase: 'pass-word' }); await B.engine.run('restore')
+    await B.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await B.engine.run('restore')
     await rm(join(A.home, 'skills', 'foo'), { recursive: true })
     await mkdir(join(A.home, 'skills', 'Foo'), { recursive: true }); await writeFile(skill(A, 'Foo'), 'x\n'); await A.engine.run('sync')
     await B.engine.run('sync')
@@ -93,9 +93,9 @@ try {
   {
     const gh = fakeGitHub()
     const A = await machine(T, 'm6a', {})
-    await A.engine.connect({ token: 't', passphrase: 'pass-word' }); await A.engine.run('sync')
+    await A.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await A.engine.run('sync')
     const B = await machine(T, 'm6b', {})
-    await B.engine.connect({ token: 't', passphrase: 'pass-word' }); await B.engine.run('restore')
+    await B.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await B.engine.run('restore')
     const victim = join(T, 'victim'); await mkdir(victim, { recursive: true }); await writeFile(join(victim, 'package.json'), '{"name":"other"}')
     const list = JSON.parse(gh.read('plugins/plugins.json'))
     list.local = { '@local/x': { path: T, source: 'files' }, '@local/y': { path: victim, source: 'files' } }
@@ -110,9 +110,9 @@ try {
   {
     fakeGitHub()
     const A = await machine(T, 'm7a', { skills: { big: 'small\n' } })
-    await A.engine.connect({ token: 't', passphrase: 'pass-word' }); await A.engine.run('sync')
+    await A.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await A.engine.run('sync')
     const B = await machine(T, 'm7b', {})
-    await B.engine.connect({ token: 't', passphrase: 'pass-word' }); await B.engine.run('restore')
+    await B.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await B.engine.run('restore')
     await writeFile(skill(A, 'big'), 'x'.repeat(1_100_000)); const r = await A.engine.run('sync')
     assert.equal(r.deleteRemote.length, 0, 'not pushed as a deletion')
     await B.engine.run('sync')
@@ -123,9 +123,9 @@ try {
   {
     fakeGitHub()
     const A = await machine(T, 'm8a', { bundles: ['base', 'cua'] })
-    await A.engine.connect({ token: 't', passphrase: 'pass-word' }); await A.engine.run('sync')
+    await A.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await A.engine.run('sync')
     const B = await machine(T, 'm8b', { bundles: ['base', 'cua'] })
-    await B.engine.connect({ token: 't', passphrase: 'pass-word' }); await B.engine.run('restore')
+    await B.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await B.engine.run('restore')
     A.engine.pluginManager.listBundles = async () => { throw new Error('busy') }
     await A.engine.run('sync')
     await B.engine.run('sync')
@@ -146,7 +146,7 @@ try {
     const A = await machine(T, 'm11', {})
     A.engine.selfDir = join(T, 'self-checkout'); await mkdir(A.engine.selfDir, { recursive: true })
     await writeFile(join(A.engine.selfDir, 'index.js'), 'x\n')
-    await A.engine.connect({ token: 't', passphrase: 'pass-word' }); await A.engine.run('sync')
+    await A.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await A.engine.run('sync')
     assert.ok(!gh.files().some(f => f.startsWith('plugins/local/')), gh.files().join(' '))
     assert.deepEqual(JSON.parse(gh.read('plugins/plugins.json')).local, {})
   }
@@ -170,10 +170,10 @@ try {
   {
     fakeGitHub()
     const A = await machine(T, 'm17a', { creds: { 'models/x': 'v' } })
-    await A.engine.connect({ token: 't', passphrase: 'pass-word' }); await A.engine.run('sync')
+    await A.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await A.engine.run('sync')
     const B = await machine(T, 'm17b', {})
-    await B.engine.connect({ token: 't', passphrase: 'pass-word' }); await B.engine.run('restore')
-    await A.engine.changePassphrase({ current: 'pass-word', next: 'brand-new-pass' })
+    await B.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await B.engine.run('restore')
+    await A.engine.changePassphrase({ current: 'pass-word-12', next: 'brand-new-pass' })
     const r = await B.engine.changePassphrase({ current: '', next: 'brand-new-pass' })
     assert.equal(r.matched, true)
   }
@@ -182,9 +182,9 @@ try {
   {
     fakeGitHub()
     const A = await machine(T, 'm14', { skills: { a: '1\n' } })
-    await A.engine.connect({ token: 't', passphrase: 'pass-word' }); await A.engine.run('sync')
+    await A.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await A.engine.run('sync')
     const B = await machine(T, 'm14b', {})
-    await B.engine.connect({ token: 't', passphrase: 'pass-word' })
+    await B.engine.connect({ token: 't', passphrase: 'pass-word-12' })
     await B.engine.run('restore') // pulls, so it backs up first and records that backup
     const state = await B.store.state()
     assert.ok(state.lastBackupName, 'lastBackupName survives the sync')

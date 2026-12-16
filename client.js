@@ -20,7 +20,7 @@ window.__ModuleLoader__.load({
           offline: '未连接 GitHub',
           offlineDetail: '连接你自己的私有仓库后，设置会在多台电脑之间自动同步。本机备份、导出和导入不需要 GitHub。',
           choose: 'GitHub 上已有备份，等你决定',
-          conflicts: '{n} 项两边都改了',
+          conflicts: '{n} 项两边都改了，需要你选择',
           synced: '上次同步：{time}',
           next: '{time}自动备份并同步',
           manual: '自动同步和备份已关闭',
@@ -28,12 +28,13 @@ window.__ModuleLoader__.load({
         },
         section: { schedule: '自动与保留', github: 'GitHub 同步', local: '本机备份', advanced: '高级' },
         auto: '自动',
-        interval: { 0: '关闭', 15: '15 分钟', 60: '每小时', 1440: '每天' },
+        interval: { 0: '关闭', 15: '15 分钟', 60: '1 小时', 1440: '1 天' },
         autoHint: '{every}备份并同步，内容没变就跳过。本机改动约 1 分钟内上传。',
         autoHintLocal: '{every}备份到本机，内容没变就跳过；连上 GitHub 后也同时同步。',
         autoOffHint: '只在点“立即同步”或“立即备份”时进行。',
         versionsMore: '再显示 {n} 份（共剩 {left} 份）',
         ago: { now: '刚刚', minutes: '{n} 分钟前', hours: '{n} 小时前' },
+        syncedNow: '同步完成，{summary}',
         in: { soon: '即将', minutes: '{n} 分钟后', hours: '{n} 小时后' },
         andMore: ' 等 {n} 项',
         chipsMore: '+{n}',
@@ -57,11 +58,11 @@ window.__ModuleLoader__.load({
           localFiles: '{name}：没有 Git 远程，同步源码',
           sourceShort: '源码',
           failed: '读取本机内容失败，稍后会自动重试',
-          selfNote: '{name}（本插件）不随同步：每台电脑要先装好它才能同步，同步时也不会重装它自己',
+          selfNote: '{name}（本插件）不同步，每台电脑需要自己安装。',
           keyLeftTitle: '各电脑自带，不同步',
         },
         localNote: '不需要 GitHub',
-        backupKeepHint: '只针对本机备份；GitHub 上始终只保留最新一份。',
+        backupKeepHint: '只对本机备份生效；GitHub 只存最新一份。',
         copies: '{n} 份',
         backupUnchanged: '内容和最近一份备份相同，已更新备份时间。',
         backupDone: '已备份。',
@@ -74,27 +75,32 @@ window.__ModuleLoader__.load({
         changePass: '更改',
         setPass: '设置',
         passNew: '新口令',
+        passNewHint: '至少 12 个字符。',
+        passSubmitSet: '设置口令',
+        passSubmitChange: '更换口令',
         passConfirm: '再输入一次',
         passMismatch: '两次输入不一致。',
         passStored: '已保存同步口令。',
         passMatched: '口令和 GitHub 上的备份一致，已保存。',
         passWarn: '口令不会上传。忘了口令，已备份的 API Key 就无法解开。',
         connect: '连接 GitHub',
-        edit: '编辑',
+        edit: '连接设置',
         syncNow: '立即同步',
-        running: { sync: '正在同步…', merge: '正在合并…', restore: '正在恢复…', resolve: '正在处理冲突…', backup: '正在备份…', 'apply-archive': '正在导入…', preview: '正在比较…', passphrase: '正在更换口令…' },
+        running: { sync: '正在同步…', merge: '正在合并…', restore: '正在恢复…', resolve: '正在处理冲突…', backup: '正在备份…', 'apply-archive': '正在导入…', preview: '正在比较…', passphrase: '正在更换口令…', connect: '正在连接…' },
         neverSynced: '尚未同步',
         failed: { sync: '同步失败（{time}）', restore: '恢复失败（{time}）' },
         tokenLabel: 'GitHub 令牌',
-        tokenHint: '新建 Fine-grained token，只授权 dsh-backup 这一个仓库，权限给 Contents 读写；仓库要先在 GitHub 上建好（私有）。想让插件自动建库，就选 All repositories 并加 Administration 读写。令牌只保存在本机。',
+        tokenSteps: ['在 GitHub 新建私有仓库 dsh-backup（已有就跳过）。', '点“去 GitHub 新建令牌”，权限已预填 Contents 读写、有效期 1 年；在 Repository access 选 Only select repositories → dsh-backup，再生成。', '把 github_pat_ 开头的令牌粘贴到这里，它只保存在本机。'],
         tokenLink: '去 GitHub 新建令牌',
         tokenSaved: '已保存的令牌（留空则不更换）',
         repoLabel: '仓库',
-        repoHint: '留空会使用并自动创建你账号下的私有仓库 dsh-backup。',
+        repoHint: '留空则用你账号下的 dsh-backup；不存在时插件会尝试创建，这需要令牌授权 All repositories 并加 Administration 读写。',
         repoPlaceholder: 'owner/dsh-backup',
         passLabel: '同步口令',
-        passHint: '新口令至少 8 个字符；连接已有备份时，填那份备份的口令。API Key 用它加密后才上传或导出，口令本身不会上传，忘了就无法解开已备份的 Key。',
-        passEmpty: '不填口令则不同步 API Key。',
+        passLabelOptional: '同步口令（可选）',
+        passHint: '用来加密 API Key，不会上传。新口令至少 12 个字符；连接已有备份时，填那份备份的口令。',
+        passEmpty: '不填就不同步 API Key。',
+        passForget: '口令忘了就无法解开已备份的 API Key。',
         passSaved: '已设置（留空则不更换）',
         save: '连接',
         saving: '正在验证…',
@@ -166,14 +172,16 @@ window.__ModuleLoader__.load({
         importPlugins: '会安装或启用：{names}',
         importKeys: '会写入的 API Key 和变量',
         importSources: '插件来源',
+        importRiskyEnv: '不会导入 {names}：这些变量会改变程序的启动方式。',
         importTrust: '只导入你自己导出的文件：备份里的插件、插件配置和 AGENTS.md 会在这台电脑上运行。',
-        importSafety: '设置和技能会替换成备份里的版本；插件和 API Key 只会补充，不会删除。导入前会先自动备份本机。',
+        importSafety: '开始前会先自动备份本机，可在“版本”里撤回。',
+        applyNote: { settings: '替换成备份里的版本。', secrets: '只补充，本机已有的 Key 保留。', skills: '替换成备份里的版本。', plugins: '安装或开启备份里的插件，不卸载。' },
         archiveLocked: '这个备份已加密，请输入导出时使用的同步口令。',
         versionLocked: '这个版本用以前的同步口令加密（更换口令之前做的），请输入那个口令。',
         unlock: '解锁',
         reading: '正在读取备份…',
         every: { 0: '不自动', 15: '每 15 分钟', 60: '每小时', 1440: '每天' },
-        backupKeep: '保留',
+        backupKeep: '本机保留',
         backupFolder: '备份文件夹',
         change: '更改',
         resetFolder: '恢复默认',
@@ -185,9 +193,11 @@ window.__ModuleLoader__.load({
         versionRestoreBody: '备份时间 {meta}。选择要恢复的内容：',
         backupNow: '立即备份',
         reason: { auto: '自动备份', manual: '手动备份', agent: 'Agent 备份', 'before-sync': '同步前自动备份', 'before-import': '导入前自动备份', 'before-restore': '恢复版本前自动备份' },
-        foundBackupBody: '{repo} 里有 {time} 从 {host} 上传的备份。新电脑选“从 GitHub 恢复”；本机也有要保留的设置时选“合并”：只在一边有的内容两边都保留，两边不同的内容会列出来让你选用哪一边。',
-        foundBackupBodyBare: '{repo} 里已有备份。新电脑选“从 GitHub 恢复”；本机也有要保留的设置时选“合并”：只在一边有的内容两边都保留，两边不同的内容会列出来让你选用哪一边。',
-        offerNoPass: '没有填同步口令，这次不会恢复 API Key。需要的话先点“编辑”填入口令。',
+        foundBackupBody: '{repo} 里有 {host} {time}上传的备份。',
+        foundBackupBodyBare: '{repo} 里已有备份。',
+        foundBackupChoices: ['新电脑：选“从 GitHub 恢复”，本机改成和备份一致。', '本机也有要保留的设置：选“合并”，只在一边有的内容两边都保留，两边不同的项会列出来让你选。'],
+        foundBackupSafe: '两种方式都会先自动备份本机。',
+        offerNoPass: '没有填同步口令，这次不会恢复 API Key。需要的话先点“连接设置”填入口令。',
         restoreNow: '从 GitHub 恢复',
         mergeInstead: '合并',
         later: '稍后',
@@ -203,8 +213,9 @@ window.__ModuleLoader__.load({
           dirty: '{name} 有未提交的改动，别的电脑拿不到',
           dirtyShort: '有未提交的改动',
           'literal-secret': '{name} 里好像直接写了令牌或 API Key，它会原样上传到 GitHub；改用环境变量能让它随 API Key 加密同步',
+          'secrets-missing': 'GitHub 上缺少加密的 API Key 文件（{name}），这次没有同步 API Key，本机的 Key 保持不变',
         },
-        conflictBody: '自动同步跳过了：{items}。先看差异再决定，选择会对这些项一起生效。',
+        conflictBody: '自动同步跳过了 {items}，因为本机和 GitHub 都改过。先看差异再选；选择对这些项一起生效，改动本机前会先自动备份。',
         keepLocal: '全部保留本机',
         keepRemote: '全部使用 GitHub',
         done: { sync: '同步完成：', merge: '合并完成：', restore: '恢复完成：', resolve: '冲突已处理：', import: '导入完成：', version: '恢复完成：' },
@@ -213,6 +224,7 @@ window.__ModuleLoader__.load({
         resultApplied: '应用了 {n} 项',
         resultNone: '没有变化',
         listSep: '、',
+        sentSep: '',
         restartHint: '插件或配置有变化，如果界面没有更新，请重新打开窗口。',
         warnings: '以下内容没有应用，下次同步会重试：',
         warning: {
@@ -229,6 +241,7 @@ window.__ModuleLoader__.load({
           'apply-failed': '{item} 写入失败',
           'secret-missing': '{item} 在加密文件里缺失',
           'secrets-failed': 'API Key 写入失败',
+          'env-refused': '没有导入变量 {name}：它会改变程序的启动方式，只能在本机手动设置',
         },
         loading: '正在读取同步状态…',
         created: '已创建私有仓库 {repo}，正在做第一次备份。',
@@ -247,7 +260,8 @@ window.__ModuleLoader__.load({
           'public-repo': '备份仓库必须是私有仓库。',
           'wrong-passphrase': '口令和这个备份使用的不一致。',
           'need-passphrase': '需要同步口令：这个备份里有加密的 API Key。',
-          'short-passphrase': '新口令至少 8 个字符。',
+          'short-passphrase': '新口令至少 12 个字符。',
+          'secrets-damaged': 'GitHub 上加密的 API Key 文件无法用当前口令解开，这次同步已停止，本机没有改动。',
           moved: '同步过程中另一台电脑也在改 GitHub 上的备份，请稍后再试。',
           'bad-choice': '请选择保留本机还是使用 GitHub。',
           'archive-passphrase': '这个备份已加密，请输入口令。',
@@ -257,7 +271,7 @@ window.__ModuleLoader__.load({
           'not-connected': '还没有连接 GitHub。',
           busy: '已有同步正在进行。',
           format: '这个备份由更新版本的插件写入，请先更新插件。',
-          'too-large': '备份仓库文件太多，无法读取。',
+          'too-large': '备份仓库里的文件太多或太大，无法读取。',
           'missing-host': '插件后台还没有加载，请完全退出并重新打开 DeepSeek Harness。',
           offline: '暂时连不上插件后台，正在重试。',
           failed: '{message}',
@@ -271,20 +285,21 @@ window.__ModuleLoader__.load({
           offline: 'GitHub is not connected',
           offlineDetail: 'Connect your own private repository to sync settings across computers. Local backups, export and import work without GitHub.',
           choose: 'GitHub already holds a backup; choose what to do',
-          conflicts: '{n} changed on both sides',
+          conflicts: '{n} changed on both sides; choose a version',
           synced: 'Last synced {time}',
-          next: 'backs up and syncs {time}',
-          manual: 'automatic sync and backup are off',
-          nextUpload: 'backs up and uploads {time}',
+          next: 'Next backup and sync {time}',
+          manual: 'Automatic sync and backup are off',
+          nextUpload: 'Next backup and upload {time}',
         },
         section: { schedule: 'Schedule and retention', github: 'GitHub sync', local: 'Local backups', advanced: 'Advanced' },
         auto: 'Automatic',
-        interval: { 0: 'Off', 15: '15 min', 60: 'Hourly', 1440: 'Daily' },
+        interval: { 0: 'Off', 15: '15 min', 60: '1 hour', 1440: '1 day' },
         autoHint: '{every}: back up and sync, skipped when nothing changed. Changes here upload within a minute.',
         autoHintLocal: '{every}: back up here, skipped when nothing changed; syncs too once GitHub is connected.',
         autoOffHint: 'Runs only when you choose Sync now or Back up now.',
         versionsMore: 'Show {n} more ({left} left)',
         ago: { now: 'just now', minutes: '{n} min ago', hours: '{n} h ago' },
+        syncedNow: 'Synced: {summary}',
         in: { soon: 'soon', minutes: 'in {n} min', hours: 'in {n} h' },
         andMore: ' and {n} in all',
         chipsMore: '+{n}',
@@ -308,11 +323,11 @@ window.__ModuleLoader__.load({
           localFiles: '{name}: no Git remote, source is synced',
           sourceShort: 'source',
           failed: 'Could not read what this computer holds; it is retried shortly',
-          selfNote: '{name} (this plugin) is not synced: each computer installs it before it can sync, and a sync never reinstalls itself',
+          selfNote: '{name} (this plugin) is not synced; install it on each computer.',
           keyLeftTitle: 'Each computer has its own; not synced',
         },
         localNote: 'No GitHub needed',
-        backupKeepHint: 'Local backups only; GitHub always keeps just the latest.',
+        backupKeepHint: 'Local backups only; GitHub keeps just the latest.',
         copies: '{n}',
         backupUnchanged: 'Nothing changed since the latest backup; its time was updated.',
         backupDone: 'Backed up.',
@@ -325,27 +340,32 @@ window.__ModuleLoader__.load({
         changePass: 'Change',
         setPass: 'Set',
         passNew: 'New passphrase',
+        passNewHint: 'At least 12 characters.',
+        passSubmitSet: 'Set passphrase',
+        passSubmitChange: 'Change passphrase',
         passConfirm: 'Enter it again',
         passMismatch: 'The two entries differ.',
         passStored: 'Sync passphrase saved.',
         passMatched: 'The passphrase matches the backup on GitHub and was saved.',
         passWarn: 'The passphrase is never uploaded. Without it, backed-up API keys cannot be decrypted.',
         connect: 'Connect GitHub',
-        edit: 'Edit',
+        edit: 'Connection',
         syncNow: 'Sync now',
-        running: { sync: 'Syncing…', merge: 'Merging…', restore: 'Restoring…', resolve: 'Resolving conflicts…', backup: 'Backing up…', 'apply-archive': 'Importing…', preview: 'Comparing…', passphrase: 'Changing the passphrase…' },
+        running: { sync: 'Syncing…', merge: 'Merging…', restore: 'Restoring…', resolve: 'Resolving conflicts…', backup: 'Backing up…', 'apply-archive': 'Importing…', preview: 'Comparing…', passphrase: 'Changing the passphrase…', connect: 'Connecting…' },
         neverSynced: 'Not synced yet',
         failed: { sync: 'Sync failed ({time})', restore: 'Restore failed ({time})' },
         tokenLabel: 'GitHub token',
-        tokenHint: 'Create a fine-grained token for only the dsh-backup repository, with Contents read and write; create that private repository on GitHub first. For the plugin to create it, choose All repositories and add Administration read and write. The token stays on this computer.',
+        tokenSteps: ['Create a private repository named dsh-backup on GitHub (skip this if it exists).', 'Choose "Create a token on GitHub": Contents read and write and a one-year expiry are filled in. Under Repository access pick Only select repositories → dsh-backup, then generate it.', 'Paste the token (it starts with github_pat_) here. It stays on this computer.'],
         tokenLink: 'Create a token on GitHub',
         tokenSaved: 'Saved token (leave empty to keep it)',
         repoLabel: 'Repository',
-        repoHint: 'Leave empty to use, and create, the private repository dsh-backup in your account.',
+        repoHint: 'Leave empty to use dsh-backup in your account. If it does not exist, the plugin tries to create it, which needs a token for All repositories with Administration read and write.',
         repoPlaceholder: 'owner/dsh-backup',
         passLabel: 'Sync passphrase',
-        passHint: 'A new passphrase has at least 8 characters; for an existing backup, enter that backup\'s passphrase. API keys are encrypted with it before upload or export; it is never uploaded, and without it backed-up keys cannot be decrypted.',
-        passEmpty: 'Without a passphrase, API keys are not synced.',
+        passLabelOptional: 'Sync passphrase (optional)',
+        passHint: 'Encrypts API keys and is never uploaded. A new one has at least 12 characters; for an existing backup, enter its passphrase.',
+        passEmpty: 'Leave it empty to skip API keys.',
+        passForget: 'Without it, backed-up API keys cannot be decrypted.',
         passSaved: 'Set (leave empty to keep it)',
         save: 'Connect',
         saving: 'Checking…',
@@ -417,14 +437,16 @@ window.__ModuleLoader__.load({
         importPlugins: 'Installs or enables: {names}',
         importKeys: 'API keys and variables it writes',
         importSources: 'Where plugins come from',
+        importRiskyEnv: '{names} will not be imported: these variables change how programs start.',
         importTrust: 'Import only files you exported yourself: the backup\'s plugins, plugin settings and AGENTS.md run on this computer.',
-        importSafety: 'Settings and skills are replaced with the backup\'s versions; plugins and API keys are only added, never removed. This computer is backed up first.',
+        importSafety: 'This computer is backed up first; undo it from Versions.',
+        applyNote: { settings: 'Replaced with the backup\'s version.', secrets: 'Added; keys already here are kept.', skills: 'Replaced with the backup\'s version.', plugins: 'Installs or turns on the backup\'s plugins; removes none.' },
         archiveLocked: 'This backup is encrypted. Enter the sync passphrase it was exported with.',
         versionLocked: 'This version is encrypted with an earlier sync passphrase (from before a change). Enter that one.',
         unlock: 'Unlock',
         reading: 'Reading the backup…',
         every: { 0: 'Never', 15: 'Every 15 min', 60: 'Hourly', 1440: 'Daily' },
-        backupKeep: 'Keep',
+        backupKeep: 'Local copies to keep',
         backupFolder: 'Backup folder',
         change: 'Change',
         resetFolder: 'Use default',
@@ -436,9 +458,11 @@ window.__ModuleLoader__.load({
         versionRestoreBody: 'Backed up {meta}. Choose what to restore:',
         backupNow: 'Back up now',
         reason: { auto: 'Automatic backup', manual: 'Manual backup', agent: 'By an agent', 'before-sync': 'Before a sync', 'before-import': 'Before an import', 'before-restore': 'Before restoring a version' },
-        foundBackupBody: '{repo} holds a backup uploaded from {host} on {time}. On a new computer, choose Restore from GitHub. To keep this computer\'s settings too, choose Merge: items only one side has are kept on both, and items that differ are listed for you to pick a side.',
-        foundBackupBodyBare: '{repo} already holds a backup. On a new computer, choose Restore from GitHub. To keep this computer\'s settings too, choose Merge: items only one side has are kept on both, and items that differ are listed for you to pick a side.',
-        offerNoPass: 'No sync passphrase was entered, so API keys will not be restored. Choose Edit to add it first.',
+        foundBackupBody: '{repo} holds a backup uploaded from {host} {time}.',
+        foundBackupBodyBare: '{repo} already holds a backup.',
+        foundBackupChoices: ['New computer: Restore from GitHub makes this computer match the backup.', 'Settings here worth keeping: Merge keeps what only one side has, and lists the items that differ for you to choose.'],
+        foundBackupSafe: 'Either way, this computer is backed up first.',
+        offerNoPass: 'No sync passphrase was entered, so API keys will not be restored. Choose Connection to add it first.',
         restoreNow: 'Restore from GitHub',
         mergeInstead: 'Merge',
         later: 'Later',
@@ -454,8 +478,9 @@ window.__ModuleLoader__.load({
           dirty: '{name} has uncommitted changes; other computers cannot get them',
           dirtyShort: 'uncommitted changes',
           'literal-secret': '{name} seems to hold a token or API key written out in full; it is uploaded as it is. An environment variable keeps it encrypted with the API keys',
+          'secrets-missing': 'The encrypted API key file ({name}) is missing on GitHub, so API keys were not synced; the keys here are unchanged',
         },
-        conflictBody: 'Automatic sync skipped: {items}. Look at the differences, then choose; the choice applies to all of them.',
+        conflictBody: 'Automatic sync skipped {items} because both this computer and GitHub changed them. Review the differences, then choose. The choice applies to all of them, and this computer is backed up before it changes.',
         keepLocal: 'Keep all from this computer',
         keepRemote: 'Use all from GitHub',
         done: { sync: 'Sync finished: ', merge: 'Merge finished: ', restore: 'Restore finished: ', resolve: 'Conflicts resolved: ', import: 'Import finished: ', version: 'Restore finished: ' },
@@ -464,6 +489,7 @@ window.__ModuleLoader__.load({
         resultApplied: '{n} applied',
         resultNone: 'no changes',
         listSep: ', ',
+        sentSep: ' ',
         restartHint: 'Plugins or configuration changed; reopen the window if something does not update.',
         warnings: 'These were not applied; the next sync retries them:',
         warning: {
@@ -480,6 +506,7 @@ window.__ModuleLoader__.load({
           'apply-failed': 'Could not write {item}',
           'secret-missing': '{item} is missing from the encrypted file',
           'secrets-failed': 'Could not write API keys',
+          'env-refused': 'Variable {name} was not imported: it changes how programs start, so set it on this computer yourself',
         },
         loading: 'Reading sync status…',
         created: 'Created the private repository {repo}; the first backup is running.',
@@ -499,7 +526,8 @@ window.__ModuleLoader__.load({
           'public-repo': 'The backup repository must be private.',
           'wrong-passphrase': 'The passphrase does not match the one this backup uses.',
           'need-passphrase': 'A sync passphrase is needed: this backup holds encrypted API keys.',
-          'short-passphrase': 'A new passphrase needs at least 8 characters.',
+          'short-passphrase': 'A new passphrase needs at least 12 characters.',
+          'secrets-damaged': 'The encrypted API keys on GitHub cannot be opened with this passphrase. The sync stopped; nothing here changed.',
           moved: 'Another computer changed the backup on GitHub during the sync. Try again shortly.',
           'bad-choice': 'Choose this computer\'s or GitHub\'s version.',
           'archive-passphrase': 'This backup is encrypted; enter its passphrase.',
@@ -509,7 +537,7 @@ window.__ModuleLoader__.load({
           'not-connected': 'GitHub is not connected.',
           busy: 'A sync is already running.',
           format: 'A newer version of the plugin wrote this backup. Update the plugin first.',
-          'too-large': 'The backup repository has too many files to read.',
+          'too-large': 'The backup repository has too many or too large files to read.',
           'missing-host': 'The plugin\'s Host half is not loaded. Quit DeepSeek Harness completely and open it again.',
           offline: 'Cannot reach the plugin\'s Host half; retrying.',
           failed: '{message}',
@@ -519,7 +547,7 @@ window.__ModuleLoader__.load({
 
     // Fragment of client.js. Rows follow the General settings rhythm: 16px vertical padding, hairline separators.
     const CSS = `
-    .dgs{display:flex;flex-direction:column;width:100%;color:var(--dsw-alias-label-primary)}
+    .dgs{display:flex;flex-direction:column;width:100%;color:var(--dsw-alias-label-primary);container-type:inline-size}
     .dgs-row{display:flex;align-items:center;gap:8px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}
     .dgs-row:last-child{border-bottom:none}
     .dgs-row[data-stack]{flex-direction:column;align-items:stretch;gap:12px}
@@ -551,7 +579,7 @@ window.__ModuleLoader__.load({
     .dgs-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-foreground,#fff);font:inherit;font-size:14px;line-height:22px;cursor:pointer;white-space:nowrap}
     .dgs-btn:disabled{opacity:.4;cursor:not-allowed}
     @media (hover:hover){.dgs-btn:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover,var(--dsw-alias-brand-primary))}}
-    .dgs-seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;flex:none;gap:2px;padding:4px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover)}
+    .dgs-seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:max-content;box-sizing:border-box;flex:none;gap:2px;padding:4px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover)}
     .dgs-seg button{height:28px;padding:0 14px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:500;line-height:20px;cursor:pointer;white-space:nowrap}
     .dgs-seg button[aria-pressed=true]{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-soft,0 0 0 .5px var(--dsw-alias-border-l2))}
     .dgs-seg button:disabled{cursor:default;opacity:.5}
@@ -572,6 +600,9 @@ window.__ModuleLoader__.load({
     .dgs-card-main > .dgs-actions > .dgs-btn,
     .dgs-card-main > .dgs-actions > .dgs-obtn{height:36px;padding:0 14px;border-radius:var(--dsw-radius-md);font-size:14px;line-height:22px}
     .dgs-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:20px}
+    .dgs-steps{margin:2px 0 4px;padding-left:18px;display:flex;flex-direction:column;gap:2px}
+    .dgs-steps li{padding-left:2px}
+    .dgs-alert .dgs-list{list-style:disc;padding-left:18px}
     .dgs-list li::before{content:'·';margin-right:6px;color:var(--dsw-alias-label-tertiary)}
     .dgs-group{font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary);margin-top:6px}
     .dgs-group:first-child{margin-top:0}
@@ -701,7 +732,7 @@ window.__ModuleLoader__.load({
     .dgs-spin{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:dgs-spin .8s linear infinite}
     @keyframes dgs-spin{to{transform:rotate(360deg)}}
     @media (prefers-reduced-motion:reduce){.dgs-spin{animation:none}}
-    @media (max-width:767px){.dgs-row:not([data-stack]){flex-wrap:wrap}.dgs-text{padding-right:0;flex-basis:100%}.dgs-seg{display:flex;width:100%;flex-wrap:nowrap}.dgs-seg button{flex:1 1 0;min-width:0;padding:0 4px}}
+    @container (max-width:520px){.dgs-row:not([data-stack]):not(.dgs-cat){flex-wrap:wrap}.dgs-row:not([data-stack]):not(.dgs-cat) > .dgs-text{padding-right:0;flex-basis:100%}.dgs-row:not([data-stack]):not(.dgs-cat) > .dgs-actions{flex:1 1 100%}.dgs-cat > .dgs-text{padding-right:8px}.dgs-seg{display:flex;width:100%;flex-wrap:nowrap}.dgs-seg button{flex:1 1 0;min-width:max-content;padding:0 8px}.dgs-card-main{flex-wrap:wrap}.dgs-card-main > .dgs-text{flex:1 1 0;min-width:160px;padding-right:0}.dgs-card-main > .dgs-actions{flex:1 1 100%;justify-content:flex-end}}
     
     /* Layout, as General settings draws it: an 18px page title, then titled groups 28px apart, each a
        card with the settings-card fill and hairline stroke; rows inside are split by a hairline. */
@@ -771,7 +802,7 @@ window.__ModuleLoader__.load({
     .dgs-reason{display:inline-flex;align-items:center;gap:6px}
     .dgs-reason::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-border-l3,var(--dsw-alias-label-tertiary))}
     .dgs-reason[data-reason=manual]::before{background:var(--dsw-alias-brand-primary)}
-    .dgs-reason[data-reason^=before]::before{background:var(--dsw-alias-state-warn-primary)}
+    .dgs-reason[data-reason^=before]::before{background:var(--dsw-alias-label-tertiary)}
     .dgs-reason[data-reason=agent]::before{background:var(--dsw-alias-state-business-primary)}
     .dgs-path{font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px}
     
@@ -980,6 +1011,11 @@ window.__ModuleLoader__.load({
       return out
     }
     
+    /** The `count` lines of a translated list: dictionaries flatten arrays to key.0, key.1, … */
+    function tList(t, key, count) {
+      return Array.from({ length: count }, (_, i) => t(`${key}.${i}`))
+    }
+    
     /** "刚刚", "5 分钟前", "3 小时前", or the date for anything older than a day. */
     function relativeTime(t, iso) {
       const at = Date.parse(iso ?? '')
@@ -1062,7 +1098,8 @@ window.__ModuleLoader__.load({
     }
 
     // Fragment of client.js: small controls following the host settings rows and dialogs.
-    const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new'
+    /** GitHub's new-token form, pre-filled: a name, Contents read and write (Metadata read comes with it), one year. */
+    const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new?name=DeepSeek+Harness+sync&description=dsh-github-sync+backup+repository&contents=write&expires_in=366'
     const CATEGORY_IDS = ['settings', 'secrets', 'skills', 'plugins']
     
     /** One settings row: title, description, an optional detail line under it, and controls on the right. */
@@ -1172,10 +1209,14 @@ window.__ModuleLoader__.load({
       const [token, setToken] = useState('')
       const [repo, setRepo] = useState(status?.repo ? `${status.repo.owner}/${status.repo.name}` : '')
       const [passphrase, setPassphrase] = useState('')
+      const [passAgain, setPassAgain] = useState('')
       const [busy, setBusy] = useState(false)
       const [error, setError] = useState(null)
-      const ids = { token: useId(), repo: useId(), pass: useId() }
+      const ids = { token: useId(), repo: useId(), pass: useId(), again: useId() }
       const connected = status?.connected === true
+      // A first passphrase is typed twice: a typo would lock other computers out of the API keys.
+      const confirming = !status?.hasPassphrase && passphrase !== ''
+      const mismatch = confirming && passAgain !== '' && passAgain !== passphrase
       const submit = async (event) => {
         event.preventDefault()
         setBusy(true)
@@ -1196,9 +1237,12 @@ window.__ModuleLoader__.load({
       }
       const field = (id, label, hint, input) => h('div', { className: 'dgs-field' },
         h('label', { className: 'dgs-label', htmlFor: id }, label), input, hint && h('div', { className: 'dgs-desc' }, hint))
-      const tokenHint = h(React.Fragment, null, t('tokenHint'), ' ',
-        h('a', { className: 'dgs-a', href: TOKEN_URL, target: '_blank', rel: 'noreferrer' }, t('tokenLink')))
-      const passHint = passphrase === '' && !status?.hasPassphrase ? `${t('passHint')} ${t('passEmpty')}` : t('passHint')
+      const steps = tList(t, 'tokenSteps', 3)
+      const tokenHint = h(React.Fragment, null,
+        steps.length > 0 ? h('ol', { className: 'dgs-steps' }, steps.map((step, i) => h('li', { key: i }, step))) : null,
+        h('a', { className: 'dgs-a', href: TOKEN_URL, target: '_blank', rel: 'noreferrer' }, t('tokenLink'), ' ↗'))
+      const passHint = status?.hasPassphrase ? t('passHint')
+        : `${t('passHint')}${t('sentSep')}${t(passphrase === '' ? 'passEmpty' : 'passForget')}`
       return h('form', {
         className: 'dgs-panel', onSubmit: submit,
         onKeyDown: (event) => { if (event.key === 'Escape' && !busy) { event.stopPropagation(); onCancel() } },
@@ -1211,14 +1255,19 @@ window.__ModuleLoader__.load({
         id: ids.repo, className: 'dgs-input', type: 'text', autoComplete: 'off', spellCheck: false, value: repo,
         placeholder: t('repoPlaceholder'), onChange: e => setRepo(e.target.value),
       })),
-      field(ids.pass, t('passLabel'), passHint, h('input', {
+      field(ids.pass, status?.hasPassphrase ? t('passLabel') : t('passLabelOptional'), passHint, h('input', {
         id: ids.pass, className: 'dgs-input', type: 'password', autoComplete: 'new-password', value: passphrase,
         placeholder: status?.hasPassphrase ? t('passSaved') : '', onChange: e => setPassphrase(e.target.value),
       })),
+      confirming && field(ids.again, t('passConfirm'), mismatch ? null : undefined, h('input', {
+        id: ids.again, className: 'dgs-input', type: 'password', autoComplete: 'new-password', value: passAgain,
+        'aria-invalid': mismatch || undefined, onChange: e => setPassAgain(e.target.value),
+      })),
+      mismatch && h('div', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, t('passMismatch')),
       error !== null && h('div', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error)),
       h('div', { className: 'dgs-form-actions' },
         h('button', { type: 'button', className: 'dgs-obtn', onClick: onCancel, disabled: busy }, t('cancel')),
-        h('button', { type: 'submit', className: 'dgs-btn', disabled: busy || (!connected && token.trim() === '') },
+        h('button', { type: 'submit', className: 'dgs-btn', disabled: busy || (!connected && token.trim() === '') || (confirming && passAgain !== passphrase) },
           busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), busy ? t('saving') : t('save'))))
     }
 
@@ -1500,14 +1549,17 @@ window.__ModuleLoader__.load({
           h('input', { id: passId, className: 'dgs-input', type: 'password', value: passphrase, autoFocus: true, onChange: e => setPassphrase(e.target.value) }))
       } else if (info !== null && choice !== null) {
         const meta = [info.createdAt && formatTime(info.createdAt), info.host].filter(Boolean).join(' · ')
-        const keys = choice.secrets ? info.secretNames ?? [] : []
+        // Variables that change how programs start are never imported from a file; they are named apart.
+        const risky = choice.secrets && source.kind === 'file' ? info.riskyEnv ?? [] : []
+        const keys = choice.secrets ? (info.secretNames ?? []).filter(name => !risky.includes(name)) : []
         const sources = choice.plugins ? info.pluginSources ?? [] : []
         body = h(React.Fragment, null,
           h('p', { className: 'dgs-modal-text' }, t(source.kind === 'file' ? 'importBody' : 'versionRestoreBody', { meta })),
-          h(CategoryPicker, { t, value: choice, onChange: setChoice, available: info.categories ?? [] }),
-          (keys.length > 0 || sources.length > 0) && h('div', { className: 'dgs-import-list' },
+          h(CategoryPicker, { t, value: choice, onChange: setChoice, available: info.categories ?? [], notes: Object.fromEntries(CATEGORY_IDS.map(id => [id, t(`applyNote.${id}`)])) }),
+          (keys.length > 0 || sources.length > 0 || risky.length > 0) && h('div', { className: 'dgs-import-list' },
             keys.length > 0 && h('div', { className: 'dgs-label' }, t('importKeys')),
             keys.length > 0 && h(Chips, { t, items: keys.map(name => ({ label: name })), max: 12 }),
+            risky.length > 0 && h('p', { className: 'dgs-desc', 'data-error': '' }, t('importRiskyEnv', { names: risky.join(t('listSep')) })),
             sources.length > 0 && h('div', { className: 'dgs-label' }, t('importSources')),
             // Every source is listed: this is what the user checks before plugins are installed.
             sources.length > 0 && h('div', { className: 'dgs-import-sources' }, sources.map(item => h('div', { key: item.name, className: 'dgs-import-row', title: item.source },
@@ -1582,7 +1634,7 @@ window.__ModuleLoader__.load({
     const CARD_ICON = { idle: 'offline', busy: 'sync', warn: 'warn', error: 'error', ok: 'sync' }
     
     /** The state line and the one thing that needs attention, at the top of the page. */
-    function StatusCard({ t, status, busy, running, onSync, onEdit, onConnect, editing, notices }) {
+    function StatusCard({ t, status, busy, running, onSync, onEdit, onConnect, editing, notices, manualAt }) {
       const last = status.lastResult
       const s = status.settings
       let tone = 'idle'
@@ -1607,6 +1659,10 @@ window.__ModuleLoader__.load({
       } else {
         tone = 'ok'
         headline = status.lastSync ? t('card.synced', { time: relativeTime(t, status.lastSync) }) : t('neverSynced')
+        // Right after Sync now, say what it did, even when it changed nothing.
+        const justSynced = manualAt !== null && manualAt !== undefined && last?.ok === true && last.kind === 'sync'
+          && Date.parse(last.at ?? '') >= manualAt - 1000 && Date.now() - Date.parse(last.at ?? '') < 60_000
+        if (justSynced) headline = t('syncedNow', { summary: resultSummary(t, last).replace(/^[^:：]*[:：]\s*/u, '') })
         if (s.interval === 0) detail = t('card.manual')
         else if (status.nextCheckAt) detail = t(s.mode === 'backup-only' ? 'card.nextUpload' : 'card.next', { time: untilTime(t, status.nextCheckAt) })
       }
@@ -1623,14 +1679,15 @@ window.__ModuleLoader__.load({
             h(Icon, { name: CARD_ICON[tone], size: 20 }),
             tone !== 'idle' && h('span', { className: 'dgs-dot', 'data-tone': tone })),
           h('div', { className: 'dgs-text' },
-            h('div', { className: 'dgs-card-title' }, headline),
+            h('div', { className: 'dgs-card-title', role: 'status' }, headline),
             h('div', { className: 'dgs-desc' }, detailLine)),
           h('div', { className: 'dgs-actions' }, status.connected
             ? [
                 h(LinkButton, { key: 'edit', onClick: onEdit, disabled: busy, expanded: editing }, t('edit')),
                 // Same label and width while running; the spinner says it is busy. While a found backup
                 // waits for Restore or Merge, those buttons below are the actions, so Sync now is not shown.
-                status.pendingChoice === null && h('button', { key: 'sync', type: 'button', className: 'dgs-btn', onClick: onSync, disabled: running !== null, 'aria-busy': busy || undefined },
+                // With conflicts, View differences in the notice is the main action; syncing again would skip them again.
+                status.pendingChoice === null && h('button', { key: 'sync', type: 'button', className: status.conflicts.length > 0 ? 'dgs-obtn' : 'dgs-btn', onClick: onSync, disabled: running !== null, 'aria-busy': busy || undefined },
                   busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('syncNow')),
               ]
             : !editing && h('button', { type: 'button', className: 'dgs-btn', onClick: onConnect }, t('connect')))),
@@ -1665,9 +1722,12 @@ window.__ModuleLoader__.load({
         return { chips: inv.settings.map(kind => ({ label: t(`kind.${kind}`, { name: '' }) })) }
       }
       if (id === 'secrets') {
+        const left = inv.secrets.filter(x => x.excluded).map(x => x.name)
         return {
           chips: [...inv.secrets.filter(x => !x.excluded).map(x => ({ label: x.name })),
-            ...inv.secrets.filter(x => x.excluded).map(x => ({ label: x.name, muted: true, title: t('inv.keyLeftTitle') }))],
+            ...left.map(name => ({ label: name, muted: true, title: t('inv.keyLeftTitle') }))],
+          // Why a chip is struck through, in words, not only in its tooltip.
+          note: left.length > 0 ? t('inv.keysLeft', { names: nameList(t, left) }) : null,
         }
       }
       if (id === 'skills') {
@@ -1758,19 +1818,20 @@ window.__ModuleLoader__.load({
         return h(Row, { id: 'dgs-passphrase', title: t('passLabel'), desc },
           h(LinkButton, { onClick: () => { setSaved(null); setOpen(true) }, disabled }, changing ? t('changePass') : t('setPass')))
       }
-      const field = (id, label, value, set, autoFocus) => h('div', { className: 'dgs-field' },
+      const field = (id, label, value, set, autoFocus, hint) => h('div', { className: 'dgs-field' },
         h('label', { className: 'dgs-label', htmlFor: id }, label),
-        h('input', { id, className: 'dgs-input', type: 'password', autoComplete: id === ids.current ? 'current-password' : 'new-password', value, autoFocus, onChange: e => set(e.target.value) }))
+        h('input', { id, className: 'dgs-input', type: 'password', autoComplete: id === ids.current ? 'current-password' : 'new-password', value, autoFocus, onChange: e => set(e.target.value) }),
+        hint && h('div', { className: 'dgs-desc' }, hint))
       return h(Row, { id: 'dgs-passphrase', title: t('passLabel'), desc: changing ? t('passChangeWarn') : t('passWarn'), stack: true },
         h('form', { className: 'dgs-panel', onSubmit: submit, onKeyDown: (e) => { if (e.key === 'Escape' && !saving) { e.stopPropagation(); close() } } },
           changing && field(ids.current, t('passCurrent'), current, setCurrent, true),
-          field(ids.first, t('passNew'), first, setFirst, !changing),
+          field(ids.first, t('passNew'), first, setFirst, !changing, t('passNewHint')),
           field(ids.second, t('passConfirm'), second, setSecond, false),
           error !== null && h('div', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, error.code === 'local' ? error.message : errorText(t, error)),
           h('div', { className: 'dgs-form-actions' },
             h('button', { type: 'button', className: 'dgs-obtn', onClick: close, disabled: saving }, t('cancel')),
             h('button', { type: 'submit', className: 'dgs-btn', disabled: saving || first === '' || (changing && current === '') },
-              saving && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('confirm')))))
+              saving && h('span', { className: 'dgs-spin', 'aria-hidden': true }), changing ? t('passSubmitChange') : t('passSubmitSet')))))
     }
     
     const VERSIONS_PAGE = 10
@@ -1821,6 +1882,8 @@ window.__ModuleLoader__.load({
       const [created, setCreated] = useState(null)
       const [backupNote, setBackupNote] = useState(null)
       const [passOpen, setPassOpen] = useState(false)
+      // When the user last chose Sync now: a quiet result after it is still confirmed in the card.
+      const [manualAt, setManualAt] = useState(null)
     
       if (status === undefined) {
         return h('div', { className: 'dgs' }, h('h2', { className: 'dgs-page-title' }, t('nav')), h('div', { className: 'dgs-card' }, h('div', { className: 'dgs-card-main' }, h('div', { className: 'dgs-text' },
@@ -1887,8 +1950,10 @@ window.__ModuleLoader__.load({
         } else {
           notices.push(h(Alert, { key: 'offer', tone: 'warn' },
             h('p', null, t(pending.updatedBy ? 'foundBackupBody' : 'foundBackupBodyBare', {
-              repo: `${status.repo.owner}/${status.repo.name}`, time: formatTime(pending.updatedAt), host: pending.updatedBy ?? '',
+              repo: `${status.repo.owner}/${status.repo.name}`, time: relativeTime(t, pending.updatedAt), host: pending.updatedBy ?? '',
             })),
+            h('ul', { className: 'dgs-list' }, tList(t, 'foundBackupChoices', 2).map((line, i) => h('li', { key: i }, line))),
+            h('p', null, t('foundBackupSafe')),
             !status.hasPassphrase && h('p', null, t('offerNoPass')),
             h('div', { className: 'dgs-form-actions' },
               h('button', { type: 'button', className: 'dgs-btn', onClick: operate('restore') }, t('restoreNow')),
@@ -1995,8 +2060,8 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'dgs' },
         h('h2', { className: 'dgs-page-title' }, t('nav')),
         h(StatusCard, {
-          t, status, busy, running, editing, notices,
-          onSync: operate('sync'), onEdit: () => setEditing(!editing), onConnect: () => setEditing(true),
+          t, status, busy, running, editing, notices, manualAt,
+          onSync: () => { setManualAt(Date.now()); void operate('sync')() }, onEdit: () => setEditing(!editing), onConnect: () => setEditing(true),
         }),
         editing && h('div', { className: 'dgs-connect' },
           h(ConnectForm, { t, status, onDone: (result) => { setEditing(false); setCreated(result.created ? `${result.repo.owner}/${result.repo.name}` : null) }, onCancel: () => setEditing(false) })),

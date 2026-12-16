@@ -143,6 +143,11 @@ function flattenDict(dict, prefix = '', out = {}) {
   return out
 }
 
+/** The `count` lines of a translated list: dictionaries flatten arrays to key.0, key.1, … */
+function tList(t, key, count) {
+  return Array.from({ length: count }, (_, i) => t(`${key}.${i}`))
+}
+
 /** "刚刚", "5 分钟前", "3 小时前", or the date for anything older than a day. */
 function relativeTime(t, iso) {
   const at = Date.parse(iso ?? '')

@@ -20,7 +20,7 @@
   .stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--dsw-alias-bg-base); }
   .stage::before { content: ''; position: absolute; inset: 0; background: var(--dsw-alias-bg-mask-1); }
   .panel { position: relative; z-index: 1; display: grid; grid-template-columns: 188px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas: 'title header' 'nav options'; width: 800px; height: var(--panel-height, 760px); border-radius: var(--dsw-radius-panel); overflow: hidden;
+    grid-template-areas: 'title header' 'nav options'; width: var(--panel-width, 800px); height: var(--panel-height, 760px); border-radius: var(--dsw-radius-panel); overflow: hidden;
     background: var(--dsw-alias-bg-layer-2); box-shadow: var(--dsw-elevation-prominent);
     --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2); --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2); }
   .navTitle { grid-area: title; padding: 22px 12px 8px 24px; font-size: 16px; line-height: 24px; font-weight: 500; }
@@ -53,6 +53,7 @@
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en'
   document.documentElement.setAttribute('data-platform', 'darwin')
   if (scenario.height) document.querySelector('.panel').style.setProperty('--panel-height', `${scenario.height}px`)
+  if (scenario.width) document.querySelector('.panel').style.setProperty('--panel-width', `${scenario.width}px`)
 
   // Methods as index.js registers them; test/routes.test.mjs keeps this list in step.
   const HOST_METHODS = { status: 'GET', inventory: 'GET', export: 'GET' }

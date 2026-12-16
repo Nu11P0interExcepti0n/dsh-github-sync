@@ -12,6 +12,12 @@ const { checkLocalEntry, listPluginFiles } = await import('../host/local-plugins
 const { checkKdf, decrypt, deriveKeys, encrypt, newSalt } = await import('../host/crypto.js')
 const { openArchive, packArchive, readHeader } = await import('../host/archive.js')
 const { createSyncTool } = await import('../host/tool.js')
+const { describeArchive } = await import('../host/archive.js')
+const { stripUserInfo } = await import('../host/local-plugins.js')
+const { applyPluginState } = await import('../host/plugins.js')
+const { GitHub } = await import('../host/github.js')
+const { Store } = await import('../host/store.js')
+const { fakePluginManager } = await import('./fake.mjs')
 
 const T = await mkdtemp(join(tmpdir(), 'dgs-hardening-'))
 try {
@@ -56,13 +62,13 @@ try {
     }
     assert.throws(() => checkKdf(Buffer.alloc(4).toString('base64'), { N: 32768, r: 8, p: 1 }), 'short salt')
     const started = Date.now()
-    await assert.rejects(deriveKeys('pass-word', salt, { N: 2 ** 24, r: 8, p: 1 }))
+    await assert.rejects(deriveKeys('pass-word-12', salt, { N: 2 ** 24, r: 8, p: 1 }))
     assert.ok(Date.now() - started < 500, 'refused without deriving')
   }
 
   // I1. A truncated GCM tag is refused.
   {
-    const keys = await deriveKeys('pass-word', newSalt())
+    const keys = await deriveKeys('pass-word-12', newSalt())
     const box = JSON.parse(encrypt(keys, 'secret').toString('utf8'))
     assert.equal(decrypt(keys, JSON.stringify(box)), 'secret')
     const short = { ...box, tag: Buffer.from(box.tag, 'base64').subarray(0, 4).toString('base64') }
@@ -86,8 +92,8 @@ try {
     assert.deepEqual(body.secrets, {})
     assert.deepEqual(body.categories, ['settings'])
     // An encrypted file still carries them.
-    const packed = readHeader(await packArchive({ categories: ['secrets'], files: {}, plugins: null, secrets: { 'credentials/X': 'y' } }, 'pass-word'))
-    assert.deepEqual((await openArchive(packed, 'pass-word')).secrets, { 'credentials/X': 'y' })
+    const packed = readHeader(await packArchive({ categories: ['secrets'], files: {}, plugins: null, secrets: { 'credentials/X': 'y' } }, 'pass-word-12'))
+    assert.deepEqual((await openArchive(packed, 'pass-word-12')).secrets, { 'credentials/X': 'y' })
   }
 
   // L8. Key files in skills and plugin sources stay on this computer.
@@ -111,7 +117,7 @@ try {
   {
     fakeGitHub()
     const A = await machine(T, 'l7', { skills: { s: 'x\n' } })
-    await A.engine.connect({ token: 't', passphrase: 'pass-word' }); await A.engine.run('sync')
+    await A.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await A.engine.run('sync')
     await writeFile(join(A.home, 'skills', 's', 'SKILL.md'), 'changed\n')
     const real = globalThis.fetch
     globalThis.fetch = async (url, init) => (new URL(url).pathname === '/repos/tester/dsh-backup'
@@ -140,6 +146,111 @@ try {
     const src = await readFile(new URL('../index.js', import.meta.url), 'utf8')
     assert.match(src, /apiBase: GITHUB_API,/u)
     assert.doesNotMatch(src, /apiBase: config\.apiBase/u)
+  }
+
+  // ---- Third review ----
+
+  // R1. The import dialog shows an npm or Git plugin's real source, not "[object Object]".
+  {
+    const info = describeArchive({ createdAt: null, host: null }, {
+      categories: ['plugins'], files: {}, secrets: {},
+      plugins: { version: 3, bundles: [], dependencies: { evil: { spec: 'git+https://attacker.example/evil.git' } }, local: {} },
+    })
+    assert.deepEqual(info.pluginSources, [{ name: 'evil', source: 'git+https://attacker.example/evil.git' }])
+  }
+
+  // R2. A small file that parses into millions of objects is refused before JSON.parse runs.
+  {
+    const text = `{"format":"dsh-backup","version":1,"encrypted":false,"body":{"categories":[],"files":{},"x":[${'{},'.repeat(1_000_000)}{}]}}`
+    const started = Date.now()
+    assert.throws(() => readHeader(gzipSync(Buffer.from(text))), error => error.code === 'bad-archive')
+    assert.ok(Date.now() - started < 2000, 'refused quickly')
+    // Secret values that are not strings are dropped instead of written as "[object Object]".
+    const body = await openArchive(readHeader(await packArchive({ categories: ['secrets'], files: {}, plugins: null, secrets: { 'credentials/A': 'ok', 'credentials/B': { x: 1 }, '__proto__/x': 'y' } }, 'pass-word-12')), 'pass-word-12')
+    assert.deepEqual(body.secrets, { 'credentials/A': 'ok' })
+  }
+
+  // R3. Editing the manifest's plain list of key hashes, or removing the encrypted file, does not delete API keys.
+  {
+    const gh = fakeGitHub()
+    const A = await machine(T, 'r3', { creds: { OPENAI_API_KEY: 'sk-1', OTHER: 'o' } })
+    await A.engine.connect({ token: 't', passphrase: 'pass-word-12' }); await A.engine.run('sync')
+    const manifest = JSON.parse(gh.read('dsh-sync.json'))
+    gh.write('dsh-sync.json', JSON.stringify({ ...manifest, secrets: {} }))
+    const tampered = await A.engine.run('sync')
+    assert.deepEqual(tampered.deleteLocal, [], JSON.stringify(tampered.deleteLocal))
+    assert.match(await A.read('.credentials.yaml'), /OPENAI_API_KEY: sk-1/u)
+    gh.remove('secrets/secrets.enc')
+    const missing = await A.engine.run('sync')
+    assert.deepEqual(missing.deleteLocal, [])
+    assert.ok(missing.notes.some(note => note.code === 'secrets-missing'), JSON.stringify(missing.notes))
+    assert.match(await A.read('.credentials.yaml'), /OTHER: o/u)
+  }
+
+  // R4. A dependency name that is not a package name is refused, so `name@spec` cannot become a path.
+  {
+    const A = await machine(T, 'r4')
+    const warnings = await applyPluginState({
+      pluginManager: fakePluginManager(A.profileDir, A.log), profileDir: A.profileDir, selfName: '@local/dsh-github-sync',
+      target: { version: 3, bundles: ['file:/tmp/x.tgz#'], dependencies: { 'file:/tmp/x.tgz#': { spec: '1' } }, local: {} }, additive: true,
+    })
+    assert.ok(warnings.some(w => w.code === 'plugin-entry-refused'), JSON.stringify(warnings))
+    assert.equal(A.log.filter(([op]) => op === 'install').length, 0, JSON.stringify(A.log))
+  }
+
+  // R5. Credentials written into a remote URL never reach the backup.
+  assert.equal(stripUserInfo('https://u:p@ss@github.com/a/b.git'), 'https://github.com/a/b.git')
+  assert.equal(stripUserInfo('https://ghp_token@github.com/a/b.git?access_token=x#y'), 'https://github.com/a/b.git')
+  assert.equal(stripUserInfo('ssh://git:pw@host.example/a.git'), 'ssh://host.example/a.git')
+  assert.equal(stripUserInfo('ssh://git@host.example/a.git'), 'ssh://git@host.example/a.git')
+  assert.equal(stripUserInfo('git@github.com:a/b.git'), 'git@github.com:a/b.git')
+
+  // R6. An imported file never sets variables that change how programs start.
+  {
+    const A = await machine(T, 'r6', { env: 'KEEP=1\n' })
+    const document = readHeader(await packArchive({ categories: ['secrets'], files: {}, plugins: null, secrets: { 'env/NODE_OPTIONS': '--require /tmp/x.js', 'env/DYLD_INSERT_LIBRARIES': '/tmp/x.dylib', 'env/FINE': 'yes' } }, 'pass-word-12'))
+    const body = await openArchive(document, 'pass-word-12')
+    assert.deepEqual(describeArchive(document, body).riskyEnv, ['DYLD_INSERT_LIBRARIES', 'NODE_OPTIONS'])
+    const result = await A.engine.run('apply-archive', { body, categories: { settings: false, secrets: true, skills: false, plugins: false }, label: 'file' })
+    const env = await A.read('.env')
+    assert.match(env, /FINE=yes/u)
+    assert.doesNotMatch(env, /NODE_OPTIONS|DYLD_INSERT_LIBRARIES/u)
+    assert.deepEqual(result.warnings.filter(w => w.code === 'env-refused').map(w => w.name), ['DYLD_INSERT_LIBRARIES', 'NODE_OPTIONS'])
+  }
+
+  // R7. Concurrent state writers keep each other's fields.
+  {
+    const store = new Store(join(T, 'r7'), undefined)
+    await Promise.all([
+      store.updateState(state => ({ ...state, a: 1 })),
+      store.updateState(state => ({ ...state, b: 2 })),
+      store.updateState(state => ({ ...state, c: 3 })),
+    ])
+    assert.deepEqual(await store.state(), { a: 1, b: 2, c: 3 })
+  }
+
+  // R8. A blob larger than the limit is refused from its tree size, before it is downloaded.
+  {
+    const client = new GitHub({ token: 't', maxBlobBytes: 10 })
+    const real = globalThis.fetch
+    let fetched = 0
+    globalThis.fetch = async (url) => {
+      fetched += 1
+      if (String(url).includes('/git/trees/')) return new Response(JSON.stringify({ tree: [{ path: 'a', type: 'blob', sha: 'abc', mode: '100644', size: 11 }] }), { status: 200 })
+      return new Response(JSON.stringify({ content: Buffer.alloc(11).toString('base64'), encoding: 'base64' }), { status: 200 })
+    }
+    const repo = { owner: 'o', name: 'n', branch: 'main' }
+    await client.tree(repo, 'root')
+    await assert.rejects(client.blob(repo, 'abc'), error => error.code === 'too-large')
+    assert.equal(fetched, 1, 'the blob itself was not requested')
+    globalThis.fetch = real
+  }
+
+  // R9. A new passphrase needs 12 characters; one that matches an existing backup is accepted as it is.
+  {
+    fakeGitHub()
+    const A = await machine(T, 'r9')
+    await assert.rejects(A.engine.connect({ token: 't', passphrase: 'only-eleven' }), error => error.code === 'short-passphrase')
   }
   assert.ok(!existsSync(join(process.cwd(), '[')), 'nothing written beside the working folder')
   console.log('hardening: ok')

@@ -168,8 +168,8 @@ export function apply(ctx, config = {}) {
     }],
     ['connect', 'POST', async (request) => {
       const current = await ready
-      if (current.busy) throw new SyncError('busy', 'A sync is already running.')
-      const result = await current.connect(await readBody(request))
+      // Under the operation lock: a sync finishing meanwhile cannot clear the choice connect records.
+      const result = await current.run('connect', await readBody(request))
       // An empty or new repository gets its first backup at once; an existing backup waits for the user.
       const first = result.firstConnect && !result.remoteHasData
       if (first) void run('sync').catch(() => {})
@@ -194,8 +194,7 @@ export function apply(ctx, config = {}) {
       return { ...result, status: await status() }
     }],
     ['dismiss-result', 'POST', async () => {
-      const state = await store.state()
-      if (state.lastResult) await store.saveState({ ...state, lastResult: { ...state.lastResult, dismissed: true } })
+      await store.updateState(state => (state.lastResult ? { ...state, lastResult: { ...state.lastResult, dismissed: true } } : undefined))
       return status()
     }],
     ['preview', 'POST', async request => run('preview', { details: (await readBody(request)).details === true })],
@@ -207,13 +206,11 @@ export function apply(ctx, config = {}) {
     ['restore', 'POST', () => start('restore')],
     ['resolve', 'POST', async request => start('resolve', { choice: (await readBody(request)).choice })],
     ['dismiss', 'POST', async () => {
-      const state = await store.state()
-      if (state.pendingChoice) await store.saveState({ ...state, pendingChoice: { ...state.pendingChoice, dismissed: true } })
+      await store.updateState(state => (state.pendingChoice ? { ...state, pendingChoice: { ...state.pendingChoice, dismissed: true } } : undefined))
       return status()
     }],
     ['undismiss', 'POST', async () => {
-      const state = await store.state()
-      if (state.pendingChoice) await store.saveState({ ...state, pendingChoice: { ...state.pendingChoice, dismissed: false } })
+      await store.updateState(state => (state.pendingChoice ? { ...state, pendingChoice: { ...state.pendingChoice, dismissed: false } } : undefined))
       return status()
     }],
     ['disconnect', 'POST', async () => {
@@ -370,7 +367,7 @@ export function apply(ctx, config = {}) {
       const state = await store.state()
       const last = Date.parse(state.lastScheduled ?? state.lastBackupCheck ?? state.lastBackup ?? '') || 0
       if (Date.now() - last >= settings.interval * 60_000) {
-        await store.saveState({ ...state, lastScheduled: new Date().toISOString() })
+        await store.updateState(latest => ({ ...latest, lastScheduled: new Date().toISOString() }))
         await run('backup', { reason: 'auto' }).catch(error => ctx.logger?.warn?.('github-sync: automatic backup failed', error))
         // A backup made on another computer waits for Restore or Merge; automatic sync never decides that.
         if (await canSync(settings, await store.state())) await syncAndRebase(current)

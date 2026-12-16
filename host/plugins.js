@@ -9,7 +9,7 @@
 import { execFile } from 'node:child_process'
 import { readFile, realpath } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { checkLocalEntry } from './local-plugins.js'
+import { checkLocalEntry, isPackageName } from './local-plugins.js'
 import { HOME } from './paths.js'
 
 export function run(command, args, { cwd, timeout = 60_000, signal } = {}) {
@@ -102,9 +102,24 @@ export async function applyPluginState({ pluginManager, profileDir, selfName, ta
   const optional = await optionalBundles(pluginManager)
   const manifest = await readProfileManifest(profileDir)
   const installed = manifest.dependencies ?? {}
-  const wanted = target.dependencies ?? {}
-  const wantedLocal = target.local ?? {}
-  const selected = new Set(target.bundles ?? [])
+  // Names come from a backup: one that is not a package name could turn `name@spec` into a path
+  // or a URL the installer reads differently, so it is refused before anything is installed.
+  const refuseName = name => warnings.push({ code: 'plugin-entry-refused', name: String(name).slice(0, 120), detail: 'package name' })
+  const validNames = (object) => {
+    const out = {}
+    for (const [name, value] of Object.entries(object !== null && typeof object === 'object' ? object : {})) {
+      if (isPackageName(name)) out[name] = value
+      else refuseName(name)
+    }
+    return out
+  }
+  const wanted = validNames(target.dependencies)
+  const wantedLocal = validNames(target.local)
+  const selected = new Set((Array.isArray(target.bundles) ? target.bundles : []).filter((name) => {
+    if (isPackageName(name)) return true
+    if (wanted[name] === undefined && wantedLocal[name] === undefined) refuseName(name)
+    return false
+  }))
   if (!additive) {
     for (const [name, spec] of Object.entries(installed)) {
       if (name === selfName) continue

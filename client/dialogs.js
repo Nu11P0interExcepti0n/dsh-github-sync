@@ -133,14 +133,17 @@ function ApplyBackupDialog({ t, source, onClose }) {
       h('input', { id: passId, className: 'dgs-input', type: 'password', value: passphrase, autoFocus: true, onChange: e => setPassphrase(e.target.value) }))
   } else if (info !== null && choice !== null) {
     const meta = [info.createdAt && formatTime(info.createdAt), info.host].filter(Boolean).join(' · ')
-    const keys = choice.secrets ? info.secretNames ?? [] : []
+    // Variables that change how programs start are never imported from a file; they are named apart.
+    const risky = choice.secrets && source.kind === 'file' ? info.riskyEnv ?? [] : []
+    const keys = choice.secrets ? (info.secretNames ?? []).filter(name => !risky.includes(name)) : []
     const sources = choice.plugins ? info.pluginSources ?? [] : []
     body = h(React.Fragment, null,
       h('p', { className: 'dgs-modal-text' }, t(source.kind === 'file' ? 'importBody' : 'versionRestoreBody', { meta })),
-      h(CategoryPicker, { t, value: choice, onChange: setChoice, available: info.categories ?? [] }),
-      (keys.length > 0 || sources.length > 0) && h('div', { className: 'dgs-import-list' },
+      h(CategoryPicker, { t, value: choice, onChange: setChoice, available: info.categories ?? [], notes: Object.fromEntries(CATEGORY_IDS.map(id => [id, t(`applyNote.${id}`)])) }),
+      (keys.length > 0 || sources.length > 0 || risky.length > 0) && h('div', { className: 'dgs-import-list' },
         keys.length > 0 && h('div', { className: 'dgs-label' }, t('importKeys')),
         keys.length > 0 && h(Chips, { t, items: keys.map(name => ({ label: name })), max: 12 }),
+        risky.length > 0 && h('p', { className: 'dgs-desc', 'data-error': '' }, t('importRiskyEnv', { names: risky.join(t('listSep')) })),
         sources.length > 0 && h('div', { className: 'dgs-label' }, t('importSources')),
         // Every source is listed: this is what the user checks before plugins are installed.
         sources.length > 0 && h('div', { className: 'dgs-import-sources' }, sources.map(item => h('div', { key: item.name, className: 'dgs-import-row', title: item.source },

@@ -31,7 +31,7 @@ try {
     deps: { '@local/shot': `link:${shot}`, '@local/solo': `link:${solo}`, 'dsh-context': '^0.91.0' },
     bundles: ['base', '@local/shot', '@local/solo', 'dsh-context'],
   })
-  await A.engine.connect({ token: 't', passphrase: 'pw-pw-pw-pw' })
+  await A.engine.connect({ token: 't', passphrase: 'pw-pw-pw-pw-pw' })
   const first = await A.engine.run('sync')
   const files = gh.files()
   const plugins = JSON.parse(gh.read('plugins/plugins.json'))
@@ -61,7 +61,7 @@ try {
   // Computer B has neither folder: shot is cloned at the recorded commit, solo is written from the backup
   await rm(join(T, 'A', 'plugins'), { recursive: true }) // same path on B, so remove A's copies first
   const B = await machine(T, 'B', {})
-  await B.engine.connect({ token: 't', passphrase: 'pw-pw-pw-pw' })
+  await B.engine.connect({ token: 't', passphrase: 'pw-pw-pw-pw-pw' })
   const restored = await B.engine.run('restore')
   assert.deepEqual(restored.warnings, [], JSON.stringify(restored.warnings))
   assert.equal(await readFile(join(shot, 'index.js'), 'utf8'), 'export const v = 2\n', 'cloned at the pushed commit')

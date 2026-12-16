@@ -16,11 +16,27 @@ import { SyncError } from './errors.js'
 import { CATEGORIES, PLUGINS_FILE, categoryOf, collectLocal, summarize } from './items.js'
 import { isSafeRelative, readOptional, stamp, writeAtomic } from './paths.js'
 import { pluginNames } from './plugins.js'
+import { isSecretId, riskyEnvIds } from './secrets.js'
 
 export const EXTENSION = '.dshbackup'
 const PREFIX = 'dsh-backup-'
 /** Largest decompressed archive: well above any real backup, far below what would exhaust memory. */
-const MAX_ARCHIVE_TEXT = 512 * 1024 * 1024
+const MAX_ARCHIVE_TEXT = 256 * 1024 * 1024
+/**
+ * Most objects and arrays one archive may hold. File contents are base64 strings, so a real
+ * backup has about one object per file; a file of nothing but `{}` would otherwise parse into
+ * tens of millions of objects and take gigabytes of memory.
+ */
+const MAX_ARCHIVE_NODES = 200_000
+
+/** JSON.parse with the node limit above; the count is an upper bound (brackets inside strings count too). */
+function parseBounded(text) {
+  let nodes = 0
+  for (let i = text.indexOf('{'); i !== -1 && nodes <= MAX_ARCHIVE_NODES; i = text.indexOf('{', i + 1)) nodes += 1
+  for (let i = text.indexOf('['); i !== -1 && nodes <= MAX_ARCHIVE_NODES; i = text.indexOf('[', i + 1)) nodes += 1
+  if (nodes > MAX_ARCHIVE_NODES) throw new SyncError('bad-archive', 'The backup holds more entries than this plugin writes.')
+  return JSON.parse(text)
+}
 
 /** Every item of the chosen categories on this machine, as an archive body. */
 export async function snapshotBody(env) {
@@ -54,8 +70,9 @@ export async function packArchive(body, passphrase) {
 export function readHeader(bytes) {
   let document
   try {
-    document = JSON.parse(gunzipSync(bytes, { maxOutputLength: MAX_ARCHIVE_TEXT }).toString('utf8'))
-  } catch {
+    document = parseBounded(gunzipSync(bytes, { maxOutputLength: MAX_ARCHIVE_TEXT }).toString('utf8'))
+  } catch (error) {
+    if (error instanceof SyncError) throw error
     throw new SyncError('bad-archive', 'This file is not a DeepSeek Harness backup.')
   }
   if (document?.format !== 'dsh-backup') throw new SyncError('bad-archive', 'This file is not a DeepSeek Harness backup.')
@@ -85,18 +102,23 @@ export async function openArchive(document, passphrase) {
   } catch {
     throw new SyncError('wrong-passphrase', 'The passphrase does not match this backup.')
   }
-  return validate(JSON.parse(text))
+  return validate(parseBounded(text))
 }
 
 function validate(body) {
   if (body === null || typeof body !== 'object' || typeof body.files !== 'object') throw new SyncError('bad-archive', 'The backup is damaged.')
-  for (const key of Object.keys(body.files)) {
+  for (const [key, file] of Object.entries(body.files ?? {})) {
     if (!isSafeRelative(key) || categoryOf(key) === undefined) throw new SyncError('bad-archive', `The backup holds an unexpected path: ${key}`)
+    if (file === null || typeof file !== 'object' || typeof file.data !== 'string') throw new SyncError('bad-archive', 'The backup is damaged.')
   }
-  const secrets = body.secrets !== null && typeof body.secrets === 'object' ? body.secrets : {}
+  // Only string values under valid ids: anything else would be written as "[object Object]".
+  const secrets = {}
+  if (body.secrets !== null && typeof body.secrets === 'object') {
+    for (const [id, value] of Object.entries(body.secrets)) if (isSecretId(id) && typeof value === 'string') secrets[id] = value
+  }
   return {
     categories: Array.isArray(body.categories) ? body.categories.filter(c => CATEGORIES.includes(c)) : [],
-    files: body.files, plugins: body.plugins ?? null, secrets,
+    files: body.files ?? {}, plugins: body.plugins !== null && typeof body.plugins === 'object' ? body.plugins : null, secrets,
   }
 }
 
@@ -109,17 +131,25 @@ export function describeArchive(document, body) {
     categories: body?.categories ?? null, items: body === undefined ? null : summarize(keys),
     plugins: body?.plugins ? pluginNames(body.plugins) : [],
     secretNames: Object.keys(body?.secrets ?? {}).map(id => id.split('/').slice(1).join('/')).sort(),
+    // Variables an import from a file leaves out (see riskyEnvIds); the dialog names them.
+    riskyEnv: riskyEnvIds(body?.secrets).map(id => id.slice(4)),
     pluginSources: body?.plugins ? pluginSources(body.plugins) : [],
   }
 }
 
-/** Where each plugin of a backup would come from: an npm spec, a Git remote, or a folder. */
+/**
+ * Where each plugin of a backup would come from: an npm spec, a Git remote, or a folder. This is
+ * what the user checks before plugins are installed, so the spec is shown as the installer reads it.
+ */
 function pluginSources(state) {
   const out = []
-  for (const [name, spec] of Object.entries(state?.dependencies ?? {})) out.push({ name, source: String(spec).slice(0, 200) })
+  for (const [name, entry] of Object.entries(state?.dependencies ?? {})) {
+    const spec = entry !== null && typeof entry === 'object' ? entry.spec : entry
+    out.push({ name: String(name).slice(0, 214), source: typeof spec === 'string' ? spec.slice(0, 300) : '?' })
+  }
   for (const [name, entry] of Object.entries(state?.local ?? {})) {
     const source = entry?.source === 'git' ? String(entry.url ?? '') : String(entry?.path ?? '')
-    out.push({ name, source: source.slice(0, 200), local: true })
+    out.push({ name: String(name).slice(0, 214), source: source.slice(0, 300), local: true })
   }
   return out.sort((a, b) => a.name.localeCompare(b.name))
 }

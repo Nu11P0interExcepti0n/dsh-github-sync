@@ -1,5 +1,6 @@
 // Fragment of client.js: small controls following the host settings rows and dialogs.
-const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new'
+/** GitHub's new-token form, pre-filled: a name, Contents read and write (Metadata read comes with it), one year. */
+const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new?name=DeepSeek+Harness+sync&description=dsh-github-sync+backup+repository&contents=write&expires_in=366'
 const CATEGORY_IDS = ['settings', 'secrets', 'skills', 'plugins']
 
 /** One settings row: title, description, an optional detail line under it, and controls on the right. */
@@ -109,10 +110,14 @@ function ConnectForm({ t, status, onDone, onCancel }) {
   const [token, setToken] = useState('')
   const [repo, setRepo] = useState(status?.repo ? `${status.repo.owner}/${status.repo.name}` : '')
   const [passphrase, setPassphrase] = useState('')
+  const [passAgain, setPassAgain] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  const ids = { token: useId(), repo: useId(), pass: useId() }
+  const ids = { token: useId(), repo: useId(), pass: useId(), again: useId() }
   const connected = status?.connected === true
+  // A first passphrase is typed twice: a typo would lock other computers out of the API keys.
+  const confirming = !status?.hasPassphrase && passphrase !== ''
+  const mismatch = confirming && passAgain !== '' && passAgain !== passphrase
   const submit = async (event) => {
     event.preventDefault()
     setBusy(true)
@@ -133,9 +138,12 @@ function ConnectForm({ t, status, onDone, onCancel }) {
   }
   const field = (id, label, hint, input) => h('div', { className: 'dgs-field' },
     h('label', { className: 'dgs-label', htmlFor: id }, label), input, hint && h('div', { className: 'dgs-desc' }, hint))
-  const tokenHint = h(React.Fragment, null, t('tokenHint'), ' ',
-    h('a', { className: 'dgs-a', href: TOKEN_URL, target: '_blank', rel: 'noreferrer' }, t('tokenLink')))
-  const passHint = passphrase === '' && !status?.hasPassphrase ? `${t('passHint')} ${t('passEmpty')}` : t('passHint')
+  const steps = tList(t, 'tokenSteps', 3)
+  const tokenHint = h(React.Fragment, null,
+    steps.length > 0 ? h('ol', { className: 'dgs-steps' }, steps.map((step, i) => h('li', { key: i }, step))) : null,
+    h('a', { className: 'dgs-a', href: TOKEN_URL, target: '_blank', rel: 'noreferrer' }, t('tokenLink'), ' ↗'))
+  const passHint = status?.hasPassphrase ? t('passHint')
+    : `${t('passHint')}${t('sentSep')}${t(passphrase === '' ? 'passEmpty' : 'passForget')}`
   return h('form', {
     className: 'dgs-panel', onSubmit: submit,
     onKeyDown: (event) => { if (event.key === 'Escape' && !busy) { event.stopPropagation(); onCancel() } },
@@ -148,13 +156,18 @@ function ConnectForm({ t, status, onDone, onCancel }) {
     id: ids.repo, className: 'dgs-input', type: 'text', autoComplete: 'off', spellCheck: false, value: repo,
     placeholder: t('repoPlaceholder'), onChange: e => setRepo(e.target.value),
   })),
-  field(ids.pass, t('passLabel'), passHint, h('input', {
+  field(ids.pass, status?.hasPassphrase ? t('passLabel') : t('passLabelOptional'), passHint, h('input', {
     id: ids.pass, className: 'dgs-input', type: 'password', autoComplete: 'new-password', value: passphrase,
     placeholder: status?.hasPassphrase ? t('passSaved') : '', onChange: e => setPassphrase(e.target.value),
   })),
+  confirming && field(ids.again, t('passConfirm'), mismatch ? null : undefined, h('input', {
+    id: ids.again, className: 'dgs-input', type: 'password', autoComplete: 'new-password', value: passAgain,
+    'aria-invalid': mismatch || undefined, onChange: e => setPassAgain(e.target.value),
+  })),
+  mismatch && h('div', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, t('passMismatch')),
   error !== null && h('div', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error)),
   h('div', { className: 'dgs-form-actions' },
     h('button', { type: 'button', className: 'dgs-obtn', onClick: onCancel, disabled: busy }, t('cancel')),
-    h('button', { type: 'submit', className: 'dgs-btn', disabled: busy || (!connected && token.trim() === '') },
+    h('button', { type: 'submit', className: 'dgs-btn', disabled: busy || (!connected && token.trim() === '') || (confirming && passAgain !== passphrase) },
       busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), busy ? t('saving') : t('save'))))
 }

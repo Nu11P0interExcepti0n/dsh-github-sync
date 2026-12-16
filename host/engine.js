@@ -10,12 +10,17 @@ import { rewrapSecrets, runOnce } from './run.js'
 import { LocalBackups, snapshotBody } from './archive.js'
 import { applyArchive } from './restore.js'
 import { optionalBundles, readProfileManifest } from './plugins.js'
+import { riskyEnvIds } from './secrets.js'
 import { parseRepo, repoKey } from './store.js'
 
 export { SyncError }
 
-/** Shortest new sync passphrase; one that matches an existing backup is accepted as it is. */
-export const MIN_PASSPHRASE = 8
+/**
+ * Shortest new sync passphrase; one that matches an existing backup is accepted as it is.
+ * Anyone who can read the repository can test guesses offline against the manifest's check value.
+ */
+export const MIN_PASSPHRASE = 12
+const SHORT_PASSPHRASE = `Use at least ${MIN_PASSPHRASE} characters.`
 
 /** Hash of a backup body's content; equal bodies give equal hashes. Kept only in local state. */
 function contentHash(body) {
@@ -73,11 +78,11 @@ export class SyncEngine {
     const newest = (await backups.list())[0]
     const now = new Date().toISOString()
     if (reason !== 'manual' && newest !== undefined && newest.name === state.lastBackupName && hash === state.lastBackupHash) {
-      await this.store.saveState({ ...state, lastBackupCheck: now })
+      await this.store.updateState(latest => ({ ...latest, lastBackupCheck: now }))
       return null
     }
     const name = await backups.create(body, secrets.passphrase, reason, settings.backupKeep)
-    await this.store.saveState({ ...(await this.store.state()), lastBackup: now, lastBackupCheck: now, lastBackupName: name, lastBackupHash: hash })
+    await this.store.updateState(latest => ({ ...latest, lastBackup: now, lastBackupCheck: now, lastBackupName: name, lastBackupHash: hash }))
     return name
   }
 
@@ -154,24 +159,25 @@ export class SyncEngine {
     if (phrase === '' && remoteHasSecrets) {
       throw new SyncError('need-passphrase', 'This backup holds encrypted API keys; enter its sync passphrase.')
     }
-    // The same rule everywhere: a new passphrase has at least 8 characters; one matching an existing backup needs no rule.
+    // The same rule everywhere: a new passphrase has at least MIN_PASSPHRASE characters; one matching an existing backup needs no rule.
     if (phrase !== '' && !remote.manifest?.crypto && phrase.length < MIN_PASSPHRASE) {
-      throw new SyncError('short-passphrase', 'Use at least 8 characters.')
+      throw new SyncError('short-passphrase', SHORT_PASSPHRASE)
     }
     if (phrase !== '') await this.checkPassphrase(phrase, remote.manifest)
     const before = await this.store.settings()
-    const state = await this.store.state()
-    const sameRepo = before.repo !== null && repoKey(before.repo) === repoKey(repo)
     await this.store.saveSecrets({ token, passphrase: phrase })
     await this.store.updateSettings({ repo, login: user.login })
-    const neverSynced = !sameRepo || state.lastSync === undefined
-    if (neverSynced) {
+    const sameRepo = before.repo !== null && repoKey(before.repo) === repoKey(repo)
+    let neverSynced = false
+    await this.store.updateState((state) => {
+      neverSynced = !sameRepo || state.lastSync === undefined
+      if (!neverSynced) return undefined
       // A backup made elsewhere waits for the user to choose Restore or Merge before any automatic sync.
       const pendingChoice = remote.manifest === null ? undefined : {
         updatedAt: remote.manifest.updatedAt ?? null, updatedBy: remote.manifest.updatedBy ?? null,
       }
-      await this.store.saveState({ lastBackup: state.lastBackup, ...(pendingChoice === undefined ? {} : { pendingChoice }) })
-    }
+      return { lastBackup: state.lastBackup, ...(pendingChoice === undefined ? {} : { pendingChoice }) }
+    })
     return {
       login: user.login, repo, created,
       remoteHasData: remote.manifest !== null,
@@ -181,7 +187,11 @@ export class SyncEngine {
     }
   }
 
-  /** Run one operation; only one runs at a time. Kinds: preview, sync, merge, restore, resolve, backup, apply-archive. */
+  /**
+   * Run one operation; only one runs at a time. Kinds: connect, preview, sync, merge, restore,
+   * resolve, backup, apply-archive. Connecting takes the same lock, so a scheduled sync that
+   * finishes meanwhile cannot clear the Restore-or-Merge choice it records.
+   */
   run(kind, options = {}) {
     if (this.current !== undefined) return Promise.reject(new SyncError('busy', 'A sync is already running.'))
     this.currentKind = kind
@@ -190,6 +200,7 @@ export class SyncEngine {
   }
 
   async execute(kind, options) {
+    if (kind === 'connect') return this.connect(options)
     if (kind === 'backup') return this.backupNow(options.reason ?? 'manual')
     if (kind === 'apply-archive') return this.applyArchiveRun(options)
     for (let attempt = 0; ; attempt += 1) {
@@ -199,8 +210,7 @@ export class SyncEngine {
         if (error instanceof GitHubError && error.code === 'moved' && attempt < 2) continue
         if (kind !== 'preview' && !this.controller.signal.aborted) {
           // A failure keeps pendingChoice, so a failed restore or merge can be retried from the same prompt.
-          const state = await this.store.state()
-          await this.store.saveState({ ...state, lastResult: failure(kind, error) })
+          await this.store.updateState(state => ({ ...state, lastResult: failure(kind, error) }))
         }
         throw error
       }
@@ -212,12 +222,10 @@ export class SyncEngine {
     const settings = await this.store.settings()
     try {
       const name = await this.backupBeforeChange(settings, reason)
-      const state = await this.store.state()
-      if (state.backupError !== undefined) await this.store.saveState({ ...state, backupError: undefined })
+      await this.store.updateState(state => (state.backupError === undefined ? undefined : { ...state, backupError: undefined }))
       return { ok: true, kind: 'backup', name, unchanged: name === null, at: new Date().toISOString() }
     } catch (error) {
-      const state = await this.store.state()
-      await this.store.saveState({ ...state, backupError: failure('backup', error) })
+      await this.store.updateState(state => ({ ...state, backupError: failure('backup', error) }))
       throw error
     }
   }
@@ -225,12 +233,12 @@ export class SyncEngine {
   /**
    * Set or change the sync passphrase.
    * - No passphrase here yet, and the backup on GitHub already has one: it must match that one.
-   * - No passphrase anywhere: it becomes the passphrase (at least 8 characters).
+   * - No passphrase anywhere: it becomes the passphrase (at least MIN_PASSPHRASE characters).
    * - Changing it: needs the current one; API keys on GitHub are re-encrypted with a new salt,
    *   and other computers then need the new one.
    */
   async changePassphrase({ current, next }) {
-    if (typeof next !== 'string' || next === '') throw new SyncError('short-passphrase', 'Use at least 8 characters.')
+    if (typeof next !== 'string' || next === '') throw new SyncError('short-passphrase', SHORT_PASSPHRASE)
     const settings = await this.store.settings()
     const secrets = await this.store.secrets()
     const saved = typeof secrets.passphrase === 'string' ? secrets.passphrase : ''
@@ -244,7 +252,7 @@ export class SyncEngine {
           return { ok: true, rewrapped: false, matched: true }
         }
       }
-      if (next.length < MIN_PASSPHRASE) throw new SyncError('short-passphrase', 'Use at least 8 characters.')
+      if (next.length < MIN_PASSPHRASE) throw new SyncError('short-passphrase', SHORT_PASSPHRASE)
       await this.store.saveSecrets({ passphrase: next })
       return { ok: true, rewrapped: false }
     }
@@ -263,7 +271,7 @@ export class SyncEngine {
       }
     }
     if (current !== saved) throw new SyncError('wrong-passphrase', 'The current passphrase is not correct.')
-    if (next.length < MIN_PASSPHRASE) throw new SyncError('short-passphrase', 'Use at least 8 characters.')
+    if (next.length < MIN_PASSPHRASE) throw new SyncError('short-passphrase', SHORT_PASSPHRASE)
     let rewrapped = false
     if (connected) {
       if (this.current !== undefined) throw new SyncError('busy', 'A sync is already running.')
@@ -285,13 +293,17 @@ export class SyncEngine {
     const here = (await localPlugins(await readProfileManifest(this.profileDir), this.profileDir, this.selfName, this.selfDir))
       .filter(plugin => !plugin.self && plugin.name !== this.selfName)
     env.localDirs = await localDirs(here, this.userHome, this.selfName, categories.plugins ? body.plugins : null)
-    const { warnings, applied } = await applyArchive(this, { body, env, categories })
+    // A file from elsewhere never sets variables that change how programs start (NODE_OPTIONS, DYLD_*, PATH …).
+    const refused = label === 'file' && categories.secrets === true ? riskyEnvIds(body.secrets) : []
+    const safeBody = refused.length === 0 ? body
+      : { ...body, secrets: Object.fromEntries(Object.entries(body.secrets).filter(([id]) => !refused.includes(id))) }
+    const { warnings, applied } = await applyArchive(this, { body: safeBody, env, categories })
+    for (const id of refused) warnings.push({ code: 'env-refused', name: id.slice(4), detail: '' })
     const result = {
       ok: true, kind: 'import', label, at: new Date().toISOString(), applied, warnings, backupName,
       reloadSuggested: applied.some(item => item.kind === 'plugins' || item.kind === 'profile-patch'),
     }
-    const state = await this.store.state()
-    await this.store.saveState({ ...state, lastResult: result })
+    await this.store.updateState(state => ({ ...state, lastResult: result }))
     return result
   }
 }

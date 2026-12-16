@@ -31,7 +31,7 @@ try {
   await B.engine.connect({ token: 't', passphrase: 'new-passphrase' })
   await B.engine.run('restore')
   assert.match(await B.read('.credentials.yaml'), /K: v1/)
-  // Not connected and no passphrase yet: setting one needs no current passphrase, but 8 characters
+  // Not connected and no passphrase yet: setting one needs no current passphrase, but 12 characters
   const C = await machine(T, 'C', {})
   await assert.rejects(C.engine.changePassphrase({ current: '', next: 'short' }), e => e.code === 'short-passphrase')
   assert.deepEqual(await C.engine.changePassphrase({ current: '', next: 'first-passphrase' }), { ok: true, rewrapped: false })

@@ -13,6 +13,8 @@ function SyncSection({ t }) {
   const [created, setCreated] = useState(null)
   const [backupNote, setBackupNote] = useState(null)
   const [passOpen, setPassOpen] = useState(false)
+  // When the user last chose Sync now: a quiet result after it is still confirmed in the card.
+  const [manualAt, setManualAt] = useState(null)
 
   if (status === undefined) {
     return h('div', { className: 'dgs' }, h('h2', { className: 'dgs-page-title' }, t('nav')), h('div', { className: 'dgs-card' }, h('div', { className: 'dgs-card-main' }, h('div', { className: 'dgs-text' },
@@ -79,8 +81,10 @@ function SyncSection({ t }) {
     } else {
       notices.push(h(Alert, { key: 'offer', tone: 'warn' },
         h('p', null, t(pending.updatedBy ? 'foundBackupBody' : 'foundBackupBodyBare', {
-          repo: `${status.repo.owner}/${status.repo.name}`, time: formatTime(pending.updatedAt), host: pending.updatedBy ?? '',
+          repo: `${status.repo.owner}/${status.repo.name}`, time: relativeTime(t, pending.updatedAt), host: pending.updatedBy ?? '',
         })),
+        h('ul', { className: 'dgs-list' }, tList(t, 'foundBackupChoices', 2).map((line, i) => h('li', { key: i }, line))),
+        h('p', null, t('foundBackupSafe')),
         !status.hasPassphrase && h('p', null, t('offerNoPass')),
         h('div', { className: 'dgs-form-actions' },
           h('button', { type: 'button', className: 'dgs-btn', onClick: operate('restore') }, t('restoreNow')),
@@ -187,8 +191,8 @@ function SyncSection({ t }) {
   return h('div', { className: 'dgs' },
     h('h2', { className: 'dgs-page-title' }, t('nav')),
     h(StatusCard, {
-      t, status, busy, running, editing, notices,
-      onSync: operate('sync'), onEdit: () => setEditing(!editing), onConnect: () => setEditing(true),
+      t, status, busy, running, editing, notices, manualAt,
+      onSync: () => { setManualAt(Date.now()); void operate('sync')() }, onEdit: () => setEditing(!editing), onConnect: () => setEditing(true),
     }),
     editing && h('div', { className: 'dgs-connect' },
       h(ConnectForm, { t, status, onDone: (result) => { setEditing(false); setCreated(result.created ? `${result.repo.owner}/${result.repo.name}` : null) }, onCancel: () => setEditing(false) })),

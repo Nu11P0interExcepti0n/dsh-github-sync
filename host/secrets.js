@@ -69,6 +69,19 @@ export function isSecretId(id) {
 }
 
 /**
+ * Variables that change how programs start or where they look for code. A backup file made by
+ * someone else could use them to run code in every shell and plugin, so an import never writes them.
+ */
+const RISKY_ENV = /^(?:NODE_OPTIONS|NODE_PATH|NODE_EXTRA_CA_CERTS|PATH|DYLD_.*|LD_.*|BASH_ENV|ENV|ZDOTDIR|PROMPT_COMMAND|SHELL|HOME|TMPDIR|PYTHONPATH|PYTHONSTARTUP|PERL5OPT|PERL5LIB|RUBYOPT|RUBYLIB|GIT_.*|SSH_ASKPASS|SUDO_ASKPASS|NPM_CONFIG_.*|PNPM_.*|ELECTRON_RUN_AS_NODE)$/iu
+
+export const isRiskyEnv = name => RISKY_ENV.test(name)
+
+/** The `env/<NAME>` ids among `secrets` whose names are risky to import. */
+export function riskyEnvIds(secrets) {
+  return Object.keys(secrets ?? {}).filter(id => id.startsWith('env/') && isRiskyEnv(id.slice(4))).sort()
+}
+
+/**
  * Apply pulled secret items. `changes` maps ids to a value, or undefined to remove it.
  * API keys go through the credentials service, which owns the file's lock and format.
  */

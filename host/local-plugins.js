@@ -28,6 +28,9 @@ const SAFE_BRANCH = /^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]{1,200}$/u
 const SAFE_COMMIT = /^[0-9a-f]{40}$/u
 const SAFE_PACKAGE = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/u
 
+/** An npm package name as this plugin accepts it from a backup: `name` or `@scope/name`, nothing a spec could hide in. */
+export const isPackageName = name => typeof name === 'string' && name.length <= 214 && SAFE_PACKAGE.test(name)
+
 /**
  * Check one pulled or imported local-plugin entry before anything clones it or writes into it.
  * A backup repository or a .dshbackup file is data from elsewhere: its URL, branch and commit
@@ -58,7 +61,27 @@ export function checkLocalEntry(name, entry, home, { allowLocalRemotes = false }
   return { dir }
 }
 
-const stripUserInfo = url => url.replace(/^(https?:\/\/)[^/@]+@/u, '$1')
+/**
+ * A remote URL without credentials: user name, password, query and fragment are dropped from
+ * URL forms (https, ssh, git), so a token written into a remote never reaches the backup.
+ * scp-style `user@host:path` keeps its user, which names the account and is no secret.
+ */
+export function stripUserInfo(url) {
+  if (!/^[a-z][a-z0-9+.-]*:\/\//iu.test(url)) return url
+  try {
+    const parsed = new URL(url)
+    // ssh://git@host keeps the login name (no password); anything with a password loses both.
+    const keepUser = parsed.protocol === 'ssh:' && parsed.password === '' ? parsed.username : ''
+    parsed.username = keepUser
+    parsed.password = ''
+    parsed.search = ''
+    parsed.hash = ''
+    return parsed.toString()
+  } catch {
+    // Not a URL Node can read: keep only what follows the last @ before the path.
+    return url.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/]*@/iu, '$1')
+  }
+}
 
 async function git(dir, args, timeout = 15_000) {
   const result = await run('git', ['-C', dir, ...args], { timeout })

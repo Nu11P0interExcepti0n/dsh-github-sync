@@ -78,4 +78,17 @@ const SCENARIOS = {
   } },
   offline: { height: 980, routes: { status: { ...baseStatus, connected: false, repo: null, login: null, lastSync: null, nextCheckAt: inMinutes(57) }, inventory } },
   newComputer: { height: 760, routes: { status: { ...baseStatus, lastSync: null, pendingChoice: { updatedAt: minutesAgo(90), updatedBy: 'MacBook-Pro' } }, inventory } },
+  // First run: the connect form with its numbered token steps and the passphrase typed twice.
+  connectForm: { height: 980, routes: { status: { ...baseStatus, connected: false, repo: null, login: null, lastSync: null, hasPassphrase: false }, inventory }, after: (doc) => {
+    click(doc, '连接 GitHub'); click(doc, 'Connect GitHub')
+    setTimeout(() => {
+      const pass = doc.querySelector('input[autocomplete=new-password]')
+      if (pass) {
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+        set.call(pass, 'correct horse'); pass.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+    }, 150)
+  } },
+  // A narrow settings panel: rows wrap and segmented controls take the full width.
+  narrow: { height: 1400, width: 560, routes: { status: baseStatus, inventory } },
 }

@@ -1,6 +1,6 @@
 // Fragment of client.js. Rows follow the General settings rhythm: 16px vertical padding, hairline separators.
 const CSS = `
-.dgs{display:flex;flex-direction:column;width:100%;color:var(--dsw-alias-label-primary)}
+.dgs{display:flex;flex-direction:column;width:100%;color:var(--dsw-alias-label-primary);container-type:inline-size}
 .dgs-row{display:flex;align-items:center;gap:8px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}
 .dgs-row:last-child{border-bottom:none}
 .dgs-row[data-stack]{flex-direction:column;align-items:stretch;gap:12px}
@@ -32,7 +32,7 @@ const CSS = `
 .dgs-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-button-primary-fill,var(--dsw-alias-brand-primary));color:var(--dsw-alias-label-primary-foreground,#fff);font:inherit;font-size:14px;line-height:22px;cursor:pointer;white-space:nowrap}
 .dgs-btn:disabled{opacity:.4;cursor:not-allowed}
 @media (hover:hover){.dgs-btn:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover,var(--dsw-alias-brand-primary))}}
-.dgs-seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;flex:none;gap:2px;padding:4px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover)}
+.dgs-seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:max-content;box-sizing:border-box;flex:none;gap:2px;padding:4px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-interactive-bg-hover)}
 .dgs-seg button{height:28px;padding:0 14px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:500;line-height:20px;cursor:pointer;white-space:nowrap}
 .dgs-seg button[aria-pressed=true]{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-soft,0 0 0 .5px var(--dsw-alias-border-l2))}
 .dgs-seg button:disabled{cursor:default;opacity:.5}
@@ -53,6 +53,9 @@ const CSS = `
 .dgs-card-main > .dgs-actions > .dgs-btn,
 .dgs-card-main > .dgs-actions > .dgs-obtn{height:36px;padding:0 14px;border-radius:var(--dsw-radius-md);font-size:14px;line-height:22px}
 .dgs-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:20px}
+.dgs-steps{margin:2px 0 4px;padding-left:18px;display:flex;flex-direction:column;gap:2px}
+.dgs-steps li{padding-left:2px}
+.dgs-alert .dgs-list{list-style:disc;padding-left:18px}
 .dgs-list li::before{content:'·';margin-right:6px;color:var(--dsw-alias-label-tertiary)}
 .dgs-group{font-size:12px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary);margin-top:6px}
 .dgs-group:first-child{margin-top:0}
@@ -182,7 +185,7 @@ const CSS = `
 .dgs-spin{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:dgs-spin .8s linear infinite}
 @keyframes dgs-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.dgs-spin{animation:none}}
-@media (max-width:767px){.dgs-row:not([data-stack]){flex-wrap:wrap}.dgs-text{padding-right:0;flex-basis:100%}.dgs-seg{display:flex;width:100%;flex-wrap:nowrap}.dgs-seg button{flex:1 1 0;min-width:0;padding:0 4px}}
+@container (max-width:520px){.dgs-row:not([data-stack]):not(.dgs-cat){flex-wrap:wrap}.dgs-row:not([data-stack]):not(.dgs-cat) > .dgs-text{padding-right:0;flex-basis:100%}.dgs-row:not([data-stack]):not(.dgs-cat) > .dgs-actions{flex:1 1 100%}.dgs-cat > .dgs-text{padding-right:8px}.dgs-seg{display:flex;width:100%;flex-wrap:nowrap}.dgs-seg button{flex:1 1 0;min-width:max-content;padding:0 8px}.dgs-card-main{flex-wrap:wrap}.dgs-card-main > .dgs-text{flex:1 1 0;min-width:160px;padding-right:0}.dgs-card-main > .dgs-actions{flex:1 1 100%;justify-content:flex-end}}
 
 /* Layout, as General settings draws it: an 18px page title, then titled groups 28px apart, each a
    card with the settings-card fill and hairline stroke; rows inside are split by a hairline. */
@@ -252,7 +255,7 @@ const CSS = `
 .dgs-reason{display:inline-flex;align-items:center;gap:6px}
 .dgs-reason::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-border-l3,var(--dsw-alias-label-tertiary))}
 .dgs-reason[data-reason=manual]::before{background:var(--dsw-alias-brand-primary)}
-.dgs-reason[data-reason^=before]::before{background:var(--dsw-alias-state-warn-primary)}
+.dgs-reason[data-reason^=before]::before{background:var(--dsw-alias-label-tertiary)}
 .dgs-reason[data-reason=agent]::before{background:var(--dsw-alias-state-business-primary)}
 .dgs-path{font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px}
 

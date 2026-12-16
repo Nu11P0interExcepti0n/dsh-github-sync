@@ -55,6 +55,8 @@ export class Store {
   constructor(root, credentials) {
     this.root = root
     this.credentials = credentials
+    /** Read-modify-write of state.json, one at a time, so two writers never drop each other's fields. */
+    this.stateQueue = Promise.resolve()
   }
 
   /** The folder local backups go to: the chosen one, else the default beside the workspace. */
@@ -143,7 +145,21 @@ export class Store {
   }
 
   async saveState(state) {
-    await this.writeJson('state.json', state)
+    await this.updateState(() => state)
+  }
+
+  /**
+   * Change the saved state with `fn(current) => next`, queued behind every other state write.
+   * A route that closes a notice and a sync that finishes at the same moment both keep their change.
+   */
+  updateState(fn) {
+    const work = this.stateQueue.then(async () => {
+      const next = await fn(await this.state())
+      if (next !== undefined) await this.writeJson('state.json', next)
+      return next
+    })
+    this.stateQueue = work.catch(() => {})
+    return work
   }
 
   async secrets() {
@@ -166,7 +182,6 @@ export class Store {
     await this.saveSecrets({ token: '' })
     const settings = await this.settings()
     await this.writeJson('settings.json', { ...settings, repo: null, login: null })
-    const state = await this.state()
-    await this.saveState({ lastBackup: state.lastBackup })
+    await this.updateState(state => ({ lastBackup: state.lastBackup }))
   }
 }

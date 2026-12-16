@@ -18,13 +18,22 @@ Edit settings in DeepSeek Harness rather than here.
 
 /** The only API the token is sent to. A profile patch is synced too, so it must not redirect the token. */
 export const GITHUB_API = 'https://api.github.com'
+/**
+ * Largest blob read from the repository. Uploads are capped by maxFileBytes (5 MB by default);
+ * this leaves room for another computer's larger setting while keeping a planted file from
+ * filling memory, since a blob arrives base64-encoded inside one JSON response.
+ */
+export const MAX_BLOB_BYTES = 32 * 1024 * 1024
 
 export class GitHub {
-  constructor({ token, apiBase = GITHUB_API, timeoutMs = 30_000, signal }) {
+  constructor({ token, apiBase = GITHUB_API, timeoutMs = 30_000, signal, maxBlobBytes = MAX_BLOB_BYTES }) {
     this.token = token
     this.apiBase = apiBase.replace(/\/+$/u, '')
     this.timeoutMs = timeoutMs
     this.signal = signal
+    this.maxBlobBytes = maxBlobBytes
+    /** Blob sizes from the last tree read, so an oversized blob is refused before it is downloaded. */
+    this.sizes = new Map()
   }
 
   async request(method, path, body, allow = []) {
@@ -103,13 +112,23 @@ export class GitHub {
     const { data } = await this.request('GET', `${this.repoPath(repo)}/git/trees/${sha}?recursive=1`)
     if (data.truncated === true) throw new GitHubError(0, 'The backup repository has too many files to read in one request.', 'too-large')
     const entries = new Map()
-    for (const entry of data.tree) if (entry.type === 'blob') entries.set(entry.path, { sha: entry.sha, mode: entry.mode })
+    for (const entry of data.tree) {
+      if (entry.type !== 'blob') continue
+      entries.set(entry.path, { sha: entry.sha, mode: entry.mode })
+      if (Number.isFinite(entry.size)) this.sizes.set(entry.sha, entry.size)
+    }
     return entries
   }
 
   async blob(repo, sha) {
+    const known = this.sizes.get(sha)
+    if (known !== undefined && known > this.maxBlobBytes) {
+      throw new GitHubError(0, `A file in the backup repository is too large to read (${known} bytes).`, 'too-large')
+    }
     const { data } = await this.request('GET', `${this.repoPath(repo)}/git/blobs/${sha}`)
-    return Buffer.from(data.content, data.encoding === 'base64' ? 'base64' : 'utf8')
+    const bytes = Buffer.from(String(data?.content ?? ''), data?.encoding === 'base64' ? 'base64' : 'utf8')
+    if (bytes.length > this.maxBlobBytes) throw new GitHubError(0, `A file in the backup repository is too large to read (${bytes.length} bytes).`, 'too-large')
+    return bytes
   }
 
   async createBlob(repo, bytes) {

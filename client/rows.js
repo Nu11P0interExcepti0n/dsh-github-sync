@@ -41,7 +41,7 @@ function noteText(t, note) {
 const CARD_ICON = { idle: 'offline', busy: 'sync', warn: 'warn', error: 'error', ok: 'sync' }
 
 /** The state line and the one thing that needs attention, at the top of the page. */
-function StatusCard({ t, status, busy, running, onSync, onEdit, onConnect, editing, notices }) {
+function StatusCard({ t, status, busy, running, onSync, onEdit, onConnect, editing, notices, manualAt }) {
   const last = status.lastResult
   const s = status.settings
   let tone = 'idle'
@@ -66,6 +66,10 @@ function StatusCard({ t, status, busy, running, onSync, onEdit, onConnect, editi
   } else {
     tone = 'ok'
     headline = status.lastSync ? t('card.synced', { time: relativeTime(t, status.lastSync) }) : t('neverSynced')
+    // Right after Sync now, say what it did, even when it changed nothing.
+    const justSynced = manualAt !== null && manualAt !== undefined && last?.ok === true && last.kind === 'sync'
+      && Date.parse(last.at ?? '') >= manualAt - 1000 && Date.now() - Date.parse(last.at ?? '') < 60_000
+    if (justSynced) headline = t('syncedNow', { summary: resultSummary(t, last).replace(/^[^:：]*[:：]\s*/u, '') })
     if (s.interval === 0) detail = t('card.manual')
     else if (status.nextCheckAt) detail = t(s.mode === 'backup-only' ? 'card.nextUpload' : 'card.next', { time: untilTime(t, status.nextCheckAt) })
   }
@@ -82,14 +86,15 @@ function StatusCard({ t, status, busy, running, onSync, onEdit, onConnect, editi
         h(Icon, { name: CARD_ICON[tone], size: 20 }),
         tone !== 'idle' && h('span', { className: 'dgs-dot', 'data-tone': tone })),
       h('div', { className: 'dgs-text' },
-        h('div', { className: 'dgs-card-title' }, headline),
+        h('div', { className: 'dgs-card-title', role: 'status' }, headline),
         h('div', { className: 'dgs-desc' }, detailLine)),
       h('div', { className: 'dgs-actions' }, status.connected
         ? [
             h(LinkButton, { key: 'edit', onClick: onEdit, disabled: busy, expanded: editing }, t('edit')),
             // Same label and width while running; the spinner says it is busy. While a found backup
             // waits for Restore or Merge, those buttons below are the actions, so Sync now is not shown.
-            status.pendingChoice === null && h('button', { key: 'sync', type: 'button', className: 'dgs-btn', onClick: onSync, disabled: running !== null, 'aria-busy': busy || undefined },
+            // With conflicts, View differences in the notice is the main action; syncing again would skip them again.
+            status.pendingChoice === null && h('button', { key: 'sync', type: 'button', className: status.conflicts.length > 0 ? 'dgs-obtn' : 'dgs-btn', onClick: onSync, disabled: running !== null, 'aria-busy': busy || undefined },
               busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('syncNow')),
           ]
         : !editing && h('button', { type: 'button', className: 'dgs-btn', onClick: onConnect }, t('connect')))),
@@ -124,9 +129,12 @@ function categoryContents(t, id, inv) {
     return { chips: inv.settings.map(kind => ({ label: t(`kind.${kind}`, { name: '' }) })) }
   }
   if (id === 'secrets') {
+    const left = inv.secrets.filter(x => x.excluded).map(x => x.name)
     return {
       chips: [...inv.secrets.filter(x => !x.excluded).map(x => ({ label: x.name })),
-        ...inv.secrets.filter(x => x.excluded).map(x => ({ label: x.name, muted: true, title: t('inv.keyLeftTitle') }))],
+        ...left.map(name => ({ label: name, muted: true, title: t('inv.keyLeftTitle') }))],
+      // Why a chip is struck through, in words, not only in its tooltip.
+      note: left.length > 0 ? t('inv.keysLeft', { names: nameList(t, left) }) : null,
     }
   }
   if (id === 'skills') {
@@ -217,19 +225,20 @@ function PassphraseRow({ t, status, disabled, open, setOpen }) {
     return h(Row, { id: 'dgs-passphrase', title: t('passLabel'), desc },
       h(LinkButton, { onClick: () => { setSaved(null); setOpen(true) }, disabled }, changing ? t('changePass') : t('setPass')))
   }
-  const field = (id, label, value, set, autoFocus) => h('div', { className: 'dgs-field' },
+  const field = (id, label, value, set, autoFocus, hint) => h('div', { className: 'dgs-field' },
     h('label', { className: 'dgs-label', htmlFor: id }, label),
-    h('input', { id, className: 'dgs-input', type: 'password', autoComplete: id === ids.current ? 'current-password' : 'new-password', value, autoFocus, onChange: e => set(e.target.value) }))
+    h('input', { id, className: 'dgs-input', type: 'password', autoComplete: id === ids.current ? 'current-password' : 'new-password', value, autoFocus, onChange: e => set(e.target.value) }),
+    hint && h('div', { className: 'dgs-desc' }, hint))
   return h(Row, { id: 'dgs-passphrase', title: t('passLabel'), desc: changing ? t('passChangeWarn') : t('passWarn'), stack: true },
     h('form', { className: 'dgs-panel', onSubmit: submit, onKeyDown: (e) => { if (e.key === 'Escape' && !saving) { e.stopPropagation(); close() } } },
       changing && field(ids.current, t('passCurrent'), current, setCurrent, true),
-      field(ids.first, t('passNew'), first, setFirst, !changing),
+      field(ids.first, t('passNew'), first, setFirst, !changing, t('passNewHint')),
       field(ids.second, t('passConfirm'), second, setSecond, false),
       error !== null && h('div', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, error.code === 'local' ? error.message : errorText(t, error)),
       h('div', { className: 'dgs-form-actions' },
         h('button', { type: 'button', className: 'dgs-obtn', onClick: close, disabled: saving }, t('cancel')),
         h('button', { type: 'submit', className: 'dgs-btn', disabled: saving || first === '' || (changing && current === '') },
-          saving && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('confirm')))))
+          saving && h('span', { className: 'dgs-spin', 'aria-hidden': true }), changing ? t('passSubmitChange') : t('passSubmitSet')))))
 }
 
 const VERSIONS_PAGE = 10
