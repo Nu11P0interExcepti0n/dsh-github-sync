@@ -180,7 +180,7 @@ function CategoryRow({ t, id, on, onChange, disabled, inv, status, onSetPass }) 
       h('div', { className: 'dgs-title' }, t(`category.${id}`)),
       h('div', { className: 'dgs-desc' }, desc),
       contents !== null && (contents.failed
-        ? h('div', { className: 'dgs-desc', 'data-error': '' }, t('inv.failed'))
+        ? null
         : contents.chips.length > 0
           ? h(Chips, { t, items: contents.chips })
           // With nothing to list, the note (if any) already says so.

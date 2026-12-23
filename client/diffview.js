@@ -103,7 +103,7 @@ function PreviewDialog({ t, onClose, onSync, onRestore, onMerge, onResolve, busy
     }
     body = h('div', { className: 'dgs-preview' },
       h('div', { className: 'dgs-preview-list', role: 'listbox', 'aria-label': t('previewTitle'), onKeyDown: onListKey },
-        groups.map(([action, list]) => h('div', { key: action, className: 'dgs-preview-group' },
+        groups.map(([action, list]) => h('div', { key: action, className: 'dgs-preview-group', role: 'group', 'aria-label': t(`previewGroup.${action}`) },
           h('div', { className: 'dgs-group', 'data-action': action }, `${t(`previewGroup.${action}`)} · ${list.length}`),
           list.map(([detail, index]) => h('button', {
             key: detail.key + detail.action, type: 'button', role: 'option', 'aria-selected': index === selected,

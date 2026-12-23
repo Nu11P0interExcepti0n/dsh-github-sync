@@ -1,7 +1,7 @@
 // Fragment of client.js: preview, export, import and version dialogs.
 
-function closeButton(t, onClose, label) {
-  return h('button', { type: 'button', className: 'dgs-obtn dgs-obtn-md', onClick: onClose, 'data-autofocus': '' }, label ?? t('close'))
+function closeButton(t, onClose, label, disabled = false) {
+  return h('button', { type: 'button', className: 'dgs-obtn dgs-obtn-md', onClick: onClose, disabled, 'data-autofocus': '' }, label ?? t('close'))
 }
 
 /**
@@ -16,6 +16,7 @@ function ExportDialog({ t, status, onClose }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [done, setDone] = useState(null)
+  const requestClose = () => { if (!busy) onClose() }
   const none = CATEGORY_IDS.every(id => !choice[id])
   const notes = status.hasPassphrase ? {} : { secrets: t('exportNoPass') }
   const available = status.hasPassphrase ? undefined : ['settings', 'skills', 'plugins']
@@ -45,11 +46,11 @@ function ExportDialog({ t, status, onClose }) {
     }
   }
   const footer = done !== null
-    ? [closeButton(t, onClose, t('ok'))]
-    : [closeButton(t, onClose, t('cancel')), h('button', { key: 'go', type: 'button', className: 'dgs-btn', disabled: none || busy, onClick: download },
+    ? [closeButton(t, requestClose, t('ok'))]
+    : [closeButton(t, requestClose, t('cancel'), busy), h('button', { key: 'go', type: 'button', className: 'dgs-btn', disabled: none || busy, onClick: download },
         busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('exportAction'))]
   // A new key when done remounts the dialog, so its focus moves to OK instead of falling to the page.
-  return h(Modal, { key: done !== null ? 'done' : 'form', title: t('exportTitle'), onClose, footer },
+  return h(Modal, { key: done !== null ? 'done' : 'form', title: t('exportTitle'), onClose: requestClose, busy, footer },
     done !== null
       ? h('p', { className: 'dgs-modal-text', role: 'status' }, t('exportDone', { name: done }))
       : h(React.Fragment, null,
@@ -162,7 +163,7 @@ function ApplyBackupDialog({ t, source, onClose }) {
       : h('button', { key: 'apply', type: 'button', className: 'dgs-btn', disabled: !canApply || busy, onClick: apply },
         busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), source.kind === 'file' ? t('importAction') : t('restoreAction')),
   ]
-  return h(Modal, { key: 'form', title, onClose: () => { if (!busy) onClose(null) }, footer },
+  return h(Modal, { key: 'form', title, onClose: () => { if (!busy) onClose(null) }, busy, footer },
     body, error !== null && h('p', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error)))
 }
 

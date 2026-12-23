@@ -114,17 +114,22 @@ API Key 用 AES-256-GCM 加密，密钥由同步口令经 scrypt（N=32768, r=8,
 页面由 `client/*.js` 拼成，改完运行 `./build.sh`。测试不联网，用假的 GitHub 和临时目录：
 
 ```sh
-node test/sync.test.mjs && node test/v2.test.mjs && node test/diff.test.mjs \
-  && node test/local-plugins.test.mjs && node test/passphrase.test.mjs && node test/review.test.mjs \
-  && node test/hardening.test.mjs
+./build.sh
+for t in test/*.test.mjs; do node "$t" || exit; done
 node test/render.cjs zh   # 把页面各状态渲染成文字检查
-node test/safety.test.mjs # 数据安全与安全性回归测试
-node test/hardening.test.mjs # 安全加固回归测试（路径、解压、加密参数、密钥文件、私有仓库、Key 集合认证、导入变量）
+node test/render.cjs en   # 英文界面
 ```
+
+其中 `client.test.mjs` 覆盖清单读取失败后的自动重试和导出对话框的忙碌状态；`hardening.test.mjs` 还覆盖并发状态/设置写入不丢字段；`safety.test.mjs` 是数据安全回归测试。
 
 截图用 `test/shots/` 生成：在一个临时目录里放好 npm 上的 `react@18.3.1`、`react-dom@18.3.1` 和 DSH 的主题 CSS（`design-platform.css`、`base.css` 等），然后运行 `test/shots/capture.sh <临时目录> <输出目录> connected connectForm preview versions newComputer connected:dark`。`narrow` 场景把设置面板缩到 560px，用来检查窄宽度下的换行。页面用的是真实的 `client.js` 和 DSH 自己的样式，数据来自 `test/shots/scenarios.js`。
 
 ## 更新记录
+
+### 未发布
+
+- 可靠性：快速连续调整设置时，各次写入会排队执行，不会互相覆盖；读取本机同步内容失败后，页面会按提示自动重试，错误只在“同步内容”底部显示一次。
+- 体验与可访问性：导出进行中不能被取消按钮、遮罩或 Esc 误关，对话框会暴露忙碌状态；危险按钮使用主题前景色，悬停不再退回品牌色；预览分组和类别选择有可访问名称。
 
 ### 3.2.0
 
@@ -156,5 +161,7 @@ Key files inside skills and plugin sources (`.env`, `*.pem`, `id_rsa` and the li
 **Security.** Whatever is in the repository runs on every computer that syncs it: plugins, plugin configuration and `AGENTS.md` take effect once they arrive. Grant the GitHub token access to this one backup repository only (Fine-grained, Contents read and write), and keep the repository private. If it becomes public, the plugin refuses to upload again. Do not import a `.dshbackup` file you did not make yourself: API keys and `.env` values inside an unencrypted file are dropped, but its plugins, configuration and `AGENTS.md` are still written and run; the import dialog shows each plugin's real source. An import from a file never writes variables that change how programs start (`NODE_OPTIONS`, `PATH`, `DYLD_*`, `LD_*`, `GIT_*`, `NPM_CONFIG_*` and the like), even from an encrypted file. Plugin names must be valid npm package names. Credentials in a local plugin's remote URL are removed before upload. Every path is checked (`.git` and `node_modules` segments and anything outside the home folder are refused, and this plugin's own folder is never overwritten). Archives are capped at 256 MB and 200,000 JSON objects, a file read from GitHub at 32 MB, and only this plugin's own key-derivation settings are accepted. State writes are queued, and connecting shares the sync lock. The token goes to `api.github.com` only, and an agent's `backup` is skipped when nothing changed.
 
 **Install:** in DeepSeek Harness, open **Plugins** › **Add plugin**, enter `https://github.com/Nu11P0interExcepti0n/dsh-github-sync` or a local clone's path, then reload the page. **Settings** gains **Sync & backup**. Agents can call `github_sync` with `status`, `preview`, `sync` or `backup`.
+
+**Unreleased:** settings writes are serialized so quick changes cannot overwrite each other; a failed inventory read now retries while the page is open and shows one error line instead of one per category; an export in flight cannot be dismissed by Cancel, the mask or Escape; dialogs expose their busy state, and danger buttons use theme colors with a proper hover state.
 
 **3.2.0:** the security fixes above (authenticated API key set, refused start-up variables, package-name and URL checks, archive and blob limits, queued state writes, 12-character passphrases) and a clearer page: a three-step connect form with a pre-filled token link and passphrase confirmation, one primary action during conflicts, a result line after Sync now, per-category notes in the restore and import dialogs, and layout that follows the settings panel's width.

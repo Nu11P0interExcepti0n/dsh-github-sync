@@ -229,6 +229,34 @@ try {
     assert.deepEqual(await store.state(), { a: 1, b: 2, c: 3 })
   }
 
+  // R10. Concurrent settings writers keep each field, too: two quick choices cannot erase one another.
+  {
+    const store = new Store(join(T, 'r10'), undefined)
+    const readJson = store.readJson.bind(store)
+    let readers = 0
+    let release
+    const allRead = new Promise(resolve => { release = resolve })
+    store.readJson = async (name, fallback) => {
+      const value = await readJson(name, fallback)
+      if (name === 'settings.json') {
+        readers += 1
+        if (readers === 3) release()
+        // With serialized writes only one reader arrives at a time; do not wait for the others.
+        await Promise.race([allRead, new Promise(resolve => setTimeout(resolve, 100))])
+      }
+      return value
+    }
+    await Promise.all([
+      store.updateSettings({ interval: 15 }),
+      store.updateSettings({ backupKeep: 7 }),
+      store.updateSettings({ mode: 'backup-only' }),
+    ])
+    const settings = await store.settings()
+    assert.equal(settings.interval, 15)
+    assert.equal(settings.backupKeep, 7)
+    assert.equal(settings.mode, 'backup-only')
+  }
+
   // R8. A blob larger than the limit is refused from its tree size, before it is downloaded.
   {
     const client = new GitHub({ token: 't', maxBlobBytes: 10 })

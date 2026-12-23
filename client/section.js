@@ -145,7 +145,13 @@ function SyncSection({ t }) {
         ? h(InlineConfirm, { t, text: t('restoreConfirm'), confirmLabel: t('restoreAction'), onConfirm: operate('restore'), onCancel: () => setConfirming(null) })
         : h(LinkButton, { onClick: () => setConfirming('restore'), disabled: running !== null }, t('restoreAction'))))
 
-  const whatSection = h(Section, { title: t('whatToSync'), icon: 'layers', footer: t('notSynced'), aside: h('span', { className: 'dgs-section-note' }, t(status.hasPassphrase ? 'whatToSyncNote' : 'whatToSyncNoteNoPass')) },
+  const whatSection = h(Section, {
+    title: t('whatToSync'), icon: 'layers',
+    footer: h(React.Fragment, null,
+      inv?.error !== undefined && h('span', { className: 'dgs-inv-error', role: 'status' }, t('inv.failed')),
+      h('span', null, t('notSynced'))),
+    aside: h('span', { className: 'dgs-section-note' }, t(status.hasPassphrase ? 'whatToSyncNote' : 'whatToSyncNoteNoPass')),
+  },
     CATEGORY_IDS.map(id => h(CategoryRow, {
       key: id, t, id, inv, status, on: s.categories[id] === true, disabled: busy,
       onChange: on => save({ categories: { [id]: on } }), onSetPass: openPassphrase,

@@ -179,7 +179,8 @@ const CSS = `
 .dgs-confirm{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);font-size:13px;line-height:20px}
 .dgs-confirm[data-danger]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)}
 .dgs-confirm p{margin:0}
-.dgs-btn[data-danger]{background:var(--dsw-alias-state-error-primary);color:#fff}
+.dgs-btn[data-danger]{background:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-primary-foreground,#fff)}
+@media (hover:hover){.dgs-btn[data-danger]:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 88%,var(--dsw-alias-bg-layer-2))}}
 .dgs-a{color:var(--dsw-alias-link,var(--dsw-alias-brand-primary));text-decoration:none}
 @media (hover:hover){.dgs-a:hover{text-decoration:underline}}
 .dgs-spin{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:dgs-spin .8s linear infinite}
@@ -202,6 +203,7 @@ const CSS = `
 .dgs-row{border-bottom-color:var(--dsw-alias-border-l2)}
 .dgs-footnote{padding:2px 4px 0}
 .dgs-section > .dgs-footnote{padding:0}
+.dgs-inv-error{display:block;color:var(--dsw-alias-state-error-primary)}
 .dgs-text{gap:2px}
 .dgs-desc{line-height:18px}
 /* The host's segmented control: a translucent track, the chosen segment raised on layer 1. */

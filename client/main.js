@@ -12,7 +12,7 @@ return {
       document.head.appendChild(style)
       return () => { style.remove() }
     }, 'github-sync: styles')
-    ctx.effect(() => () => { statusStore.dispose() }, 'github-sync: status polling')
+    ctx.effect(() => () => { statusStore.dispose(); inventoryStore.dispose() }, 'github-sync: status polling')
     ctx.slots.inject('settings.section', () => ctx.slots.register({
       name: 'settings.section', id: SECTION_ID, order: 30, locale: NS,
       label: () => ctx.locale.bind(NS)('nav'),

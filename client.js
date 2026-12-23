@@ -726,7 +726,8 @@ window.__ModuleLoader__.load({
     .dgs-confirm{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);font-size:13px;line-height:20px}
     .dgs-confirm[data-danger]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 10%,transparent)}
     .dgs-confirm p{margin:0}
-    .dgs-btn[data-danger]{background:var(--dsw-alias-state-error-primary);color:#fff}
+    .dgs-btn[data-danger]{background:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-primary-foreground,#fff)}
+    @media (hover:hover){.dgs-btn[data-danger]:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 88%,var(--dsw-alias-bg-layer-2))}}
     .dgs-a{color:var(--dsw-alias-link,var(--dsw-alias-brand-primary));text-decoration:none}
     @media (hover:hover){.dgs-a:hover{text-decoration:underline}}
     .dgs-spin{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:dgs-spin .8s linear infinite}
@@ -749,6 +750,7 @@ window.__ModuleLoader__.load({
     .dgs-row{border-bottom-color:var(--dsw-alias-border-l2)}
     .dgs-footnote{padding:2px 4px 0}
     .dgs-section > .dgs-footnote{padding:0}
+    .dgs-inv-error{display:block;color:var(--dsw-alias-state-error-primary)}
     .dgs-text{gap:2px}
     .dgs-desc{line-height:18px}
     /* The host's segmented control: a translucent track, the chosen segment raised on layer 1. */
@@ -978,21 +980,49 @@ window.__ModuleLoader__.load({
       snapshot: null,
       listeners: new Set(),
       inflight: undefined,
+      retryTimer: undefined,
+      retryDelay: 15_000,
+      publish() {
+        for (const fn of [...this.listeners]) fn()
+      },
       refresh() {
         if (this.inflight !== undefined) return this.inflight
+        clearTimeout(this.retryTimer)
+        this.retryTimer = undefined
         this.inflight = api('inventory')
-          .then((value) => { this.snapshot = value; for (const fn of [...this.listeners]) fn() })
-          .catch((error) => { this.snapshot = { error }; for (const fn of [...this.listeners]) fn() })
+          .then((value) => { this.snapshot = value; this.publish() })
+          .catch((error) => {
+            this.snapshot = { error }
+            this.publish()
+            // The page promises to retry shortly; keep that promise while it stays open.
+            this.scheduleRetry()
+          })
           .finally(() => { this.inflight = undefined })
         return this.inflight
+      },
+      scheduleRetry() {
+        if (this.listeners.size === 0) return
+        clearTimeout(this.retryTimer)
+        this.retryTimer = setTimeout(() => { this.retryTimer = undefined; void this.refresh() }, this.retryDelay)
       },
       subscribe(listener) {
         inventoryStore.listeners.add(listener)
         if (inventoryStore.listeners.size === 1) void inventoryStore.refresh()
-        return () => { inventoryStore.listeners.delete(listener) }
+        return () => {
+          inventoryStore.listeners.delete(listener)
+          if (inventoryStore.listeners.size === 0) {
+            clearTimeout(inventoryStore.retryTimer)
+            inventoryStore.retryTimer = undefined
+          }
+        }
       },
       getSnapshot() {
         return inventoryStore.snapshot
+      },
+      dispose() {
+        clearTimeout(this.retryTimer)
+        this.retryTimer = undefined
+        this.listeners.clear()
       },
     }
     
@@ -1159,9 +1189,10 @@ window.__ModuleLoader__.load({
     
     /**
      * A dialog over the settings panel: title, body and a footer, like the host's confirmation
-     * dialogs. It traps Tab, closes on Escape or a click on the mask, and returns focus on close.
+     * dialogs. It traps Tab, closes on Escape or a click on the mask unless its operation is busy,
+     * and returns focus on close.
      */
-    function Modal({ title, onClose, footer, children, wide, size }) {
+    function Modal({ title, onClose, footer, children, wide, size, busy }) {
       const panel = React.useRef(null)
       const titleId = useId()
       React.useEffect(() => {
@@ -1187,7 +1218,10 @@ window.__ModuleLoader__.load({
       }
       return createPortal(h('div', { className: 'dgs-overlay', role: 'presentation', onKeyDown },
         h('div', { className: 'dgs-mask', 'aria-hidden': true, onClick: onClose }),
-        h('div', { ref: panel, className: 'dgs-modal', 'data-wide': wide ? '' : undefined, 'data-size': size, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId },
+        h('div', {
+          ref: panel, className: 'dgs-modal', 'data-wide': wide ? '' : undefined, 'data-size': size,
+          role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, 'aria-busy': busy || undefined,
+        },
           h('div', { className: 'dgs-modal-title', id: titleId }, title),
           h('div', { className: 'dgs-modal-body' }, children),
           h('div', { className: 'dgs-modal-footer' }, footer))), document.body)
@@ -1195,7 +1229,7 @@ window.__ModuleLoader__.load({
     
     /** Checkboxes for the four categories; `available` limits the choice to what a backup holds. */
     function CategoryPicker({ t, value, onChange, available, notes = {} }) {
-      return h('div', { className: 'dgs-checks', role: 'group' }, CATEGORY_IDS.map((id) => {
+      return h('div', { className: 'dgs-checks', role: 'group', 'aria-label': t('whatToSync') }, CATEGORY_IDS.map((id) => {
         const enabled = available === undefined || available.includes(id)
         return h('label', { key: id, className: 'dgs-check', 'data-disabled': enabled ? undefined : '' },
           h('input', { type: 'checkbox', checked: enabled && value[id] === true, disabled: !enabled, onChange: e => onChange({ ...value, [id]: e.target.checked }) }),
@@ -1376,7 +1410,7 @@ window.__ModuleLoader__.load({
         }
         body = h('div', { className: 'dgs-preview' },
           h('div', { className: 'dgs-preview-list', role: 'listbox', 'aria-label': t('previewTitle'), onKeyDown: onListKey },
-            groups.map(([action, list]) => h('div', { key: action, className: 'dgs-preview-group' },
+            groups.map(([action, list]) => h('div', { key: action, className: 'dgs-preview-group', role: 'group', 'aria-label': t(`previewGroup.${action}`) },
               h('div', { className: 'dgs-group', 'data-action': action }, `${t(`previewGroup.${action}`)} · ${list.length}`),
               list.map(([detail, index]) => h('button', {
                 key: detail.key + detail.action, type: 'button', role: 'option', 'aria-selected': index === selected,
@@ -1416,8 +1450,8 @@ window.__ModuleLoader__.load({
 
     // Fragment of client.js: preview, export, import and version dialogs.
     
-    function closeButton(t, onClose, label) {
-      return h('button', { type: 'button', className: 'dgs-obtn dgs-obtn-md', onClick: onClose, 'data-autofocus': '' }, label ?? t('close'))
+    function closeButton(t, onClose, label, disabled = false) {
+      return h('button', { type: 'button', className: 'dgs-obtn dgs-obtn-md', onClick: onClose, disabled, 'data-autofocus': '' }, label ?? t('close'))
     }
     
     /**
@@ -1432,6 +1466,7 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState(false)
       const [error, setError] = useState(null)
       const [done, setDone] = useState(null)
+      const requestClose = () => { if (!busy) onClose() }
       const none = CATEGORY_IDS.every(id => !choice[id])
       const notes = status.hasPassphrase ? {} : { secrets: t('exportNoPass') }
       const available = status.hasPassphrase ? undefined : ['settings', 'skills', 'plugins']
@@ -1461,11 +1496,11 @@ window.__ModuleLoader__.load({
         }
       }
       const footer = done !== null
-        ? [closeButton(t, onClose, t('ok'))]
-        : [closeButton(t, onClose, t('cancel')), h('button', { key: 'go', type: 'button', className: 'dgs-btn', disabled: none || busy, onClick: download },
+        ? [closeButton(t, requestClose, t('ok'))]
+        : [closeButton(t, requestClose, t('cancel'), busy), h('button', { key: 'go', type: 'button', className: 'dgs-btn', disabled: none || busy, onClick: download },
             busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), t('exportAction'))]
       // A new key when done remounts the dialog, so its focus moves to OK instead of falling to the page.
-      return h(Modal, { key: done !== null ? 'done' : 'form', title: t('exportTitle'), onClose, footer },
+      return h(Modal, { key: done !== null ? 'done' : 'form', title: t('exportTitle'), onClose: requestClose, busy, footer },
         done !== null
           ? h('p', { className: 'dgs-modal-text', role: 'status' }, t('exportDone', { name: done }))
           : h(React.Fragment, null,
@@ -1578,7 +1613,7 @@ window.__ModuleLoader__.load({
           : h('button', { key: 'apply', type: 'button', className: 'dgs-btn', disabled: !canApply || busy, onClick: apply },
             busy && h('span', { className: 'dgs-spin', 'aria-hidden': true }), source.kind === 'file' ? t('importAction') : t('restoreAction')),
       ]
-      return h(Modal, { key: 'form', title, onClose: () => { if (!busy) onClose(null) }, footer },
+      return h(Modal, { key: 'form', title, onClose: () => { if (!busy) onClose(null) }, busy, footer },
         body, error !== null && h('p', { className: 'dgs-desc', 'data-error': '', role: 'alert' }, errorText(t, error)))
     }
     
@@ -1773,7 +1808,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dgs-title' }, t(`category.${id}`)),
           h('div', { className: 'dgs-desc' }, desc),
           contents !== null && (contents.failed
-            ? h('div', { className: 'dgs-desc', 'data-error': '' }, t('inv.failed'))
+            ? null
             : contents.chips.length > 0
               ? h(Chips, { t, items: contents.chips })
               // With nothing to list, the note (if any) already says so.
@@ -2014,7 +2049,13 @@ window.__ModuleLoader__.load({
             ? h(InlineConfirm, { t, text: t('restoreConfirm'), confirmLabel: t('restoreAction'), onConfirm: operate('restore'), onCancel: () => setConfirming(null) })
             : h(LinkButton, { onClick: () => setConfirming('restore'), disabled: running !== null }, t('restoreAction'))))
     
-      const whatSection = h(Section, { title: t('whatToSync'), icon: 'layers', footer: t('notSynced'), aside: h('span', { className: 'dgs-section-note' }, t(status.hasPassphrase ? 'whatToSyncNote' : 'whatToSyncNoteNoPass')) },
+      const whatSection = h(Section, {
+        title: t('whatToSync'), icon: 'layers',
+        footer: h(React.Fragment, null,
+          inv?.error !== undefined && h('span', { className: 'dgs-inv-error', role: 'status' }, t('inv.failed')),
+          h('span', null, t('notSynced'))),
+        aside: h('span', { className: 'dgs-section-note' }, t(status.hasPassphrase ? 'whatToSyncNote' : 'whatToSyncNoteNoPass')),
+      },
         CATEGORY_IDS.map(id => h(CategoryRow, {
           key: id, t, id, inv, status, on: s.categories[id] === true, disabled: busy,
           onChange: on => save({ categories: { [id]: on } }), onSetPass: openPassphrase,
@@ -2088,7 +2129,7 @@ window.__ModuleLoader__.load({
           document.head.appendChild(style)
           return () => { style.remove() }
         }, 'github-sync: styles')
-        ctx.effect(() => () => { statusStore.dispose() }, 'github-sync: status polling')
+        ctx.effect(() => () => { statusStore.dispose(); inventoryStore.dispose() }, 'github-sync: status polling')
         ctx.slots.inject('settings.section', () => ctx.slots.register({
           name: 'settings.section', id: SECTION_ID, order: 30, locale: NS,
           label: () => ctx.locale.bind(NS)('nav'),

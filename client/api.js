@@ -110,21 +110,49 @@ const inventoryStore = {
   snapshot: null,
   listeners: new Set(),
   inflight: undefined,
+  retryTimer: undefined,
+  retryDelay: 15_000,
+  publish() {
+    for (const fn of [...this.listeners]) fn()
+  },
   refresh() {
     if (this.inflight !== undefined) return this.inflight
+    clearTimeout(this.retryTimer)
+    this.retryTimer = undefined
     this.inflight = api('inventory')
-      .then((value) => { this.snapshot = value; for (const fn of [...this.listeners]) fn() })
-      .catch((error) => { this.snapshot = { error }; for (const fn of [...this.listeners]) fn() })
+      .then((value) => { this.snapshot = value; this.publish() })
+      .catch((error) => {
+        this.snapshot = { error }
+        this.publish()
+        // The page promises to retry shortly; keep that promise while it stays open.
+        this.scheduleRetry()
+      })
       .finally(() => { this.inflight = undefined })
     return this.inflight
+  },
+  scheduleRetry() {
+    if (this.listeners.size === 0) return
+    clearTimeout(this.retryTimer)
+    this.retryTimer = setTimeout(() => { this.retryTimer = undefined; void this.refresh() }, this.retryDelay)
   },
   subscribe(listener) {
     inventoryStore.listeners.add(listener)
     if (inventoryStore.listeners.size === 1) void inventoryStore.refresh()
-    return () => { inventoryStore.listeners.delete(listener) }
+    return () => {
+      inventoryStore.listeners.delete(listener)
+      if (inventoryStore.listeners.size === 0) {
+        clearTimeout(inventoryStore.retryTimer)
+        inventoryStore.retryTimer = undefined
+      }
+    }
   },
   getSnapshot() {
     return inventoryStore.snapshot
+  },
+  dispose() {
+    clearTimeout(this.retryTimer)
+    this.retryTimer = undefined
+    this.listeners.clear()
   },
 }
 

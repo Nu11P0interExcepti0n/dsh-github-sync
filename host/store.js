@@ -57,6 +57,8 @@ export class Store {
     this.credentials = credentials
     /** Read-modify-write of state.json, one at a time, so two writers never drop each other's fields. */
     this.stateQueue = Promise.resolve()
+    /** Settings get the same protection: quick choices on the page can arrive together. */
+    this.settingsQueue = Promise.resolve()
   }
 
   /** The folder local backups go to: the chosen one, else the default beside the workspace. */
@@ -110,8 +112,14 @@ export class Store {
     return settings
   }
 
-  /** Merge validated fields into the saved settings. */
-  async updateSettings(patch) {
+  /** Merge validated fields into the saved settings, one writer at a time. */
+  updateSettings(patch) {
+    const work = this.settingsQueue.then(() => this.applySettings(patch))
+    this.settingsQueue = work.catch(() => {})
+    return work
+  }
+
+  async applySettings(patch) {
     const next = await this.settings()
     const pick = (field, allowed) => {
       if (patch[field] === undefined) return
@@ -180,8 +188,7 @@ export class Store {
   /** Forget the GitHub connection; local backups, the passphrase and categories stay. */
   async forget() {
     await this.saveSecrets({ token: '' })
-    const settings = await this.settings()
-    await this.writeJson('settings.json', { ...settings, repo: null, login: null })
+    await this.updateSettings({ repo: null, login: null })
     await this.updateState(state => ({ lastBackup: state.lastBackup }))
   }
 }

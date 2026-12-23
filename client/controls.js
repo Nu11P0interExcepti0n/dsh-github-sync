@@ -60,9 +60,10 @@ function Alert({ error, tone, children }) {
 
 /**
  * A dialog over the settings panel: title, body and a footer, like the host's confirmation
- * dialogs. It traps Tab, closes on Escape or a click on the mask, and returns focus on close.
+ * dialogs. It traps Tab, closes on Escape or a click on the mask unless its operation is busy,
+ * and returns focus on close.
  */
-function Modal({ title, onClose, footer, children, wide, size }) {
+function Modal({ title, onClose, footer, children, wide, size, busy }) {
   const panel = React.useRef(null)
   const titleId = useId()
   React.useEffect(() => {
@@ -88,7 +89,10 @@ function Modal({ title, onClose, footer, children, wide, size }) {
   }
   return createPortal(h('div', { className: 'dgs-overlay', role: 'presentation', onKeyDown },
     h('div', { className: 'dgs-mask', 'aria-hidden': true, onClick: onClose }),
-    h('div', { ref: panel, className: 'dgs-modal', 'data-wide': wide ? '' : undefined, 'data-size': size, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId },
+    h('div', {
+      ref: panel, className: 'dgs-modal', 'data-wide': wide ? '' : undefined, 'data-size': size,
+      role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, 'aria-busy': busy || undefined,
+    },
       h('div', { className: 'dgs-modal-title', id: titleId }, title),
       h('div', { className: 'dgs-modal-body' }, children),
       h('div', { className: 'dgs-modal-footer' }, footer))), document.body)
@@ -96,7 +100,7 @@ function Modal({ title, onClose, footer, children, wide, size }) {
 
 /** Checkboxes for the four categories; `available` limits the choice to what a backup holds. */
 function CategoryPicker({ t, value, onChange, available, notes = {} }) {
-  return h('div', { className: 'dgs-checks', role: 'group' }, CATEGORY_IDS.map((id) => {
+  return h('div', { className: 'dgs-checks', role: 'group', 'aria-label': t('whatToSync') }, CATEGORY_IDS.map((id) => {
     const enabled = available === undefined || available.includes(id)
     return h('label', { key: id, className: 'dgs-check', 'data-disabled': enabled ? undefined : '' },
       h('input', { type: 'checkbox', checked: enabled && value[id] === true, disabled: !enabled, onChange: e => onChange({ ...value, [id]: e.target.checked }) }),

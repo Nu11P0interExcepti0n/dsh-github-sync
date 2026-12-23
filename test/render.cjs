@@ -20,11 +20,14 @@ const t = (k, p = {}) => { const v = dicts[lang][k]; if (v === undefined) { miss
 const text = n => { if (n == null || n === false || n === true) return ''; if (typeof n !== 'object') return String(n)
   if (typeof n.type === 'function') return text(n.type({ ...n.props, children: n.children })); return n.children.map(text).filter(Boolean).join(' | ') }
 const { statusStore, inventoryStore } = globalThis.__stores
+const rendered = []
 const show = (label, status, inv) => {
   idx = 0; states.length = 0
   statusStore.snapshot = { value: status, error: undefined }
   inventoryStore.snapshot = inv
-  console.log(`\n### ${label}\n` + text(h(Section, { t })).replace(/ \| /g, ' · '))
+  const out = text(h(Section, { t })).replace(/ \| /g, ' · ')
+  rendered.push(out)
+  console.log(`\n### ${label}\n` + out)
 }
 const ago = m => new Date(Date.now() - m * 60_000).toISOString()
 const backups = Array.from({ length: 7 }, (_, i) => ({ name: `dsh-backup-2026121${i}-150000-auto.dshbackup`, size: 2400 + i * 10, at: ago(60 * 24 * i + 5), reason: i === 0 ? 'manual' : 'auto' }))
@@ -49,6 +52,11 @@ show('正在同步', { ...base, running: 'sync' }, null)
 show('稍后处理', { ...base, lastSync: null, pendingChoice: { updatedAt: ago(90), updatedBy: 'MacBook-Pro', dismissed: true } }, inv)
 show('无口令', { ...base, hasPassphrase: false }, inv)
 show('备份失败', { ...base, backupError: { ok: false, kind: 'backup', at: ago(30), error: { code: 'failed', message: 'EACCES: permission denied' } } }, inv)
+show('清单读取失败', base, { error: new Error('temporary') })
+// One failure line for the whole section, not one copy in every category.
+const failure = t('inv.failed')
+const failureCount = rendered.at(-1).split(failure).length - 1
+if (failureCount !== 1) { console.log('\nINVENTORY FAILURE COUNT:', failureCount); process.exitCode = 1 }
 if (missing.size) { console.log('\nMISSING KEYS:', [...missing].join(', ')); process.exitCode = 1 }
 const zh = Object.keys(dicts.zh), en = Object.keys(dicts.en)
 console.log('\nkeys zh/en:', zh.length, en.length, '| zh-only:', zh.filter(k => !en.includes(k)).join(',') || 'none', '| en-only:', en.filter(k => !zh.includes(k)).join(',') || 'none')
