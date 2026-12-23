@@ -17,6 +17,19 @@ r = computePlan({ local: m({ x: '1', 'profile/cordis.patch.yml': '1' }), remote:
 assert.deepEqual(r.actions, [{ key: 'x', action: 'delete-local' }], 'protected profile patch is never deleted')
 r = computePlan({ local: m({ a: '1' }), remote: m({ a: '2', b: '3' }), base: new Map([['a', '1']]), mode: 'backup-only' })
 assert.deepEqual(r.actions, [{ key: 'a', action: 'push' }], 'upload only never pulls')
+r = computePlan({
+  local: m({
+    'home/AGENTS.md': 'local', 'home/skills/local/SKILL.md': 'local',
+    'profile/cordis.patch.yml': 'local', 'plugins/plugins.json': 'local',
+    'plugins/local/local__p/index.js': 'local', 'secret:credentials/LOCAL': 'local',
+  }),
+  remote: m({}), base: null, mode: 'two-way', restore: 'remote',
+})
+assert.deepEqual(r.actions, [
+  { key: 'home/AGENTS.md', action: 'delete-local' },
+  { key: 'home/skills/local/SKILL.md', action: 'delete-local' },
+], 'restore removes local-only settings and skills but never uploads or removes protected data, plugins or secrets')
+assert.deepEqual(r.conflicts, [])
 const nb = nextBase({ local: m({ a: '2', c: '9' }), remote: m({ a: '1', c: '8' }), base: new Map([['a', '1'], ['c', '1']]), actions: [{ key: 'a', action: 'push' }], conflicts: ['c'], failed: [] })
 assert.deepEqual(Object.fromEntries(nb), { a: '2', c: '1' })
 // Crypto and parsing
@@ -71,6 +84,64 @@ try {
   const D = await machine(T, 'D', { creds: { LOCAL: 'x' } })
   await D.store.saveSecrets({ token: 'tok', passphrase: '' }); await D.store.updateSettings({ repo: { owner: 'tester', name: 'dsh-backup', branch: 'main' } })
   const pd = await D.engine.run('preview'); assert.equal(pd.secretsSkipped, true)
+
+  // Restore removes local-only settings and skills, while API keys and plugins absent from the
+  // backup stay on this computer. Nothing local is pushed back to GitHub.
+  const restoreGh = fakeGitHub()
+  const source = await machine(T, 'restore-source', { skills: { common: 'common\n' } })
+  await source.store.updateSettings({ categories: { plugins: false } })
+  await source.engine.connect({ token: 'tok', passphrase: 'pass-word-12' })
+  await source.engine.run('sync')
+  const before = new Map(restoreGh.files().map(name => [name, restoreGh.read(name)]))
+  const target = await machine(T, 'restore-target', {
+    deps: { 'local-only': '^1.0.0' }, bundles: ['base', 'local-only'],
+    agents: 'local only\n', skills: { local: 'local only\n' }, creds: { LOCAL: 'keep-me' },
+  })
+  await target.engine.connect({ token: 'tok', passphrase: 'pass-word-12' })
+  const restored = await target.engine.run('restore')
+  assert.deepEqual(restored.warnings, [], JSON.stringify(restored.warnings))
+  assert.deepEqual(restoreGh.files(), [...before.keys()], 'restore adds no GitHub files')
+  for (const [name, text] of before) assert.equal(restoreGh.read(name), text, `restore leaves GitHub ${name} unchanged`)
+  await assert.rejects(target.read('AGENTS.md'), 'local-only settings are removed')
+  await assert.rejects(target.read('skills/local/SKILL.md'), 'local-only skills are removed')
+  assert.equal(await target.read('skills/common/SKILL.md'), 'common\n', 'restore pulls a skill from GitHub')
+  assert.match(await target.read('.credentials.yaml'), /LOCAL: keep-me/, 'local-only secret is kept')
+  const targetPlugins = JSON.parse(await target.read('profiles/desktop/package.json'))
+  assert.ok(targetPlugins.dependencies['local-only'], 'local-only plugin is kept')
+  assert.ok(!target.log.some(entry => entry[0] === 'remove'), 'restore does not uninstall a plugin missing from GitHub')
+
+  // An initialized repository with no dsh-sync.json is not a restorable backup. Restore must
+  // stop before planning or pushing so an empty repository cannot delete local-only data or
+  // turn itself into a backup containing only the manifest.
+  const emptyGh = fakeGitHub()
+  const emptySource = await machine(T, 'empty-source', {})
+  await emptySource.engine.connect({ token: 'tok', passphrase: 'pass-word-12' })
+  assert.deepEqual(emptyGh.files(), ['README.md'], 'the repository is initialized but has no manifest')
+  const emptyBefore = new Map(emptyGh.files().map(name => [name, emptyGh.read(name)]))
+  const emptyTarget = await machine(T, 'empty-target', {
+    agents: 'local only\n', skills: { local: 'local only\n' }, creds: { LOCAL: 'keep-me' },
+  })
+  await emptyTarget.engine.connect({ token: 'tok', passphrase: 'pass-word-12' })
+  const emptyStateBefore = await emptyTarget.store.state()
+  await assert.rejects(emptyTarget.engine.run('restore'), error => {
+    assert.equal(error.code, 'no-remote-backup')
+    assert.match(error.message, /no backup on GitHub to restore/iu)
+    return true
+  })
+  assert.deepEqual(emptyGh.files(), [...emptyBefore.keys()], 'the failed restore adds no GitHub files')
+  for (const [name, text] of emptyBefore) assert.equal(emptyGh.read(name), text, `the failed restore leaves GitHub ${name} unchanged`)
+  assert.ok(!emptyGh.files().includes('dsh-sync.json'), 'the failed restore does not write a manifest')
+  assert.equal(await emptyTarget.read('AGENTS.md'), 'local only\n', 'the failed restore keeps local-only settings')
+  assert.equal(await emptyTarget.read('skills/local/SKILL.md'), 'local only\n', 'the failed restore keeps local-only skills')
+  assert.match(await emptyTarget.read('.credentials.yaml'), /LOCAL: keep-me/u, 'the failed restore keeps local secrets')
+  const emptyStateAfter = await emptyTarget.store.state()
+  assert.equal(emptyStateAfter.base, emptyStateBefore.base, 'the failed restore records no sync base')
+  assert.equal(emptyStateAfter.head, emptyStateBefore.head, 'the failed restore records no remote head')
+  assert.equal(emptyStateAfter.lastSync, emptyStateBefore.lastSync, 'the failed restore records no completed sync')
+  assert.equal(emptyStateAfter.lastBackupName, emptyStateBefore.lastBackupName, 'the failed restore takes no local backup')
+  assert.deepEqual(await emptyTarget.engine.localBackups(await emptyTarget.store.settings()).list(), [], 'the failed restore writes no backup file')
+  assert.equal(emptyStateAfter.lastResult.ok, false)
+  assert.equal(emptyStateAfter.lastResult.error.code, 'no-remote-backup', 'the failure is available to the UI')
   console.log('SYNC OK')
 } finally {
   await rm(T, { recursive: true, force: true })

@@ -14,12 +14,16 @@ import { join } from 'node:path'
 import { KDF, decrypt, deriveKeys, encrypt, newSalt } from './crypto.js'
 import { SyncError } from './errors.js'
 import { CATEGORIES, PLUGINS_FILE, categoryOf, collectLocal, summarize } from './items.js'
-import { isSafeRelative, readOptional, stamp, writeAtomic } from './paths.js'
+import { isSafeRelative, readOptional, stamp, writeNew } from './paths.js'
 import { pluginNames } from './plugins.js'
 import { isSecretId, riskyEnvIds } from './secrets.js'
 
 export const EXTENSION = '.dshbackup'
 const PREFIX = 'dsh-backup-'
+// Old: dsh-backup-YYYYMMDD-HHMMSS-<reason>.dshbackup. New names add milliseconds and, on a
+// collision within that millisecond, a sequence: ...-SSS[-N]-<reason>.dshbackup.
+const BACKUP_NAME = /^dsh-backup-(\d{8})-(\d{6})(?:-(\d{3}))?(?:-(\d+))?-([a-z-]+)\.dshbackup$/u
+// writeNew publishes completed files with link(), so a listed .dshbackup is never a partial write.
 /** Largest decompressed archive: well above any real backup, far below what would exhaust memory. */
 const MAX_ARCHIVE_TEXT = 256 * 1024 * 1024
 /**
@@ -177,9 +181,27 @@ export async function moveBackups(from, to) {
   return moved
 }
 
-/** Why a backup was written, from its name: dsh-backup-YYYYMMDD-HHMMSS-<reason>.dshbackup. */
+function nameParts(name) {
+  const match = BACKUP_NAME.exec(name)
+  if (match === null) return null
+  return {
+    stamp: `${match[1]}${match[2]}`, ms: match[3] === undefined ? 0 : Number(match[3]),
+    sequence: match[4] === undefined ? 0 : Number(match[4]), reason: match[5],
+  }
+}
+
+/** Why a backup was written, from its name; old and new file names both keep their reason. */
 export function reasonOf(name) {
-  return /^dsh-backup-\d{8}-\d{6}-([a-z-]+)\.dshbackup$/u.exec(name)?.[1] ?? 'auto'
+  return nameParts(name)?.reason ?? 'auto'
+}
+
+/** Newest first, using the timestamp in the name so old second-resolution names still fit. */
+function newestFirst(a, b) {
+  const pa = nameParts(a.name)
+  const pb = nameParts(b.name)
+  if (pa === null || pb === null) return b.name.localeCompare(a.name)
+  return pb.stamp.localeCompare(pa.stamp) || pb.ms - pa.ms || pb.sequence - pa.sequence
+    || b.name.localeCompare(a.name)
 }
 
 /** Timestamped local backups in one folder, newest first. */
@@ -199,14 +221,27 @@ export class LocalBackups {
         out.push({ name, size: info.size, at: info.mtime.toISOString(), reason: reasonOf(name) })
       } catch { /* removed meanwhile */ }
     }
-    return out.sort((a, b) => b.name.localeCompare(a.name))
+    return out.sort(newestFirst)
   }
 
   /** Write a backup of the given body; `reason` is auto, manual or before-sync. */
   async create(body, passphrase, reason, keep) {
     await mkdir(this.dir, { recursive: true, mode: 0o700 })
-    const name = `${PREFIX}${stamp()}-${reason}${EXTENSION}`
-    await writeAtomic(join(this.dir, name), await packArchive(body, passphrase), { mode: 0o600 })
+    const now = new Date()
+    const base = `${PREFIX}${stamp(now)}-${String(now.getMilliseconds()).padStart(3, '0')}`
+    const bytes = await packArchive(body, passphrase)
+    let sequence = 0
+    let name
+    for (;;) {
+      name = `${base}${sequence === 0 ? '' : `-${sequence}`}-${reason}${EXTENSION}`
+      try {
+        await writeNew(join(this.dir, name), bytes, { mode: 0o600 })
+        break
+      } catch (error) {
+        if (error?.code !== 'EEXIST') throw error
+        sequence += 1
+      }
+    }
     await this.prune(keep)
     return name
   }

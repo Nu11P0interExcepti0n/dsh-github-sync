@@ -67,8 +67,13 @@ export async function runOnce(engine, kind, options) {
   }
   const repo = settings.repo
   const gh = engine.client(secrets.token)
-  const remoteState = await engine.readRemote(gh, repo)
+  // Restore is read-only on GitHub. In particular, an empty repository must not be initialized
+  // just to discover that it holds no backup, and a manifest must not be written back to it.
+  const remoteState = await engine.readRemote(gh, repo, { initialize: kind !== 'restore' })
   const { tree, manifest } = remoteState
+  if (kind === 'restore' && manifest === null) {
+    throw new SyncError('no-remote-backup', 'There is no backup on GitHub to restore (dsh-sync.json is missing). Nothing on this computer or on GitHub was changed.')
+  }
   const categories = { ...settings.categories }
   let keys
   if (categories.secrets) {

@@ -1,5 +1,5 @@
 /** Locations, home-relative path portability and careful file writes. */
-import { lstat, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { link, lstat, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { createHash, randomBytes } from 'node:crypto'
@@ -58,6 +58,45 @@ export async function writeAtomic(path, bytes, { mode, executable } = {}) {
   } catch (error) {
     await rm(temporary, { force: true }).catch(() => {})
     throw error
+  }
+}
+
+/**
+ * O_EXCL fallback for file systems without hard links. The file is removed when writing it
+ * fails, so a partial final name is never left behind.
+ */
+async function writeExclusive(path, bytes, mode) {
+  const handle = await open(path, 'wx', mode)
+  try {
+    await handle.writeFile(bytes)
+    await handle.sync()
+    await handle.close()
+  } catch (error) {
+    await handle.close().catch(() => {})
+    await rm(path, { force: true }).catch(() => {})
+    throw error
+  }
+}
+
+/**
+ * Create a file without replacing an existing one; `EEXIST` tells the caller to pick another name.
+ * Bytes go to a complete same-directory `.tmp` file first, then a hard link publishes it
+ * atomically and without overwriting. Where hard links are unavailable, O_EXCL writes the final
+ * file and cleans it up if that write fails. A temporary file never has a backup's suffix.
+ */
+export async function writeNew(path, bytes, { mode = 0o600 } = {}) {
+  await mkdir(dirname(path), { recursive: true })
+  const temporary = `${path}.${randomBytes(6).toString('hex')}.tmp`
+  try {
+    await writeFile(temporary, bytes, { mode, flag: 'wx' })
+    try {
+      await link(temporary, path)
+    } catch (error) {
+      if (error?.code === 'EEXIST') throw error
+      await writeExclusive(path, bytes, mode)
+    }
+  } finally {
+    await rm(temporary, { force: true }).catch(() => {})
   }
 }
 

@@ -100,10 +100,14 @@ export class SyncEngine {
     return this.keyCache.get(id)
   }
 
-  /** The branch head, its tree and the sync manifest; an empty repository gets a first commit. */
-  async readRemote(gh, repo) {
+  /**
+   * The branch head, its tree and the sync manifest; an empty repository gets a first commit
+   * unless the caller is read-only (restore), in which case it reports the missing manifest.
+   */
+  async readRemote(gh, repo, { initialize = true } = {}) {
     let head = await gh.head(repo)
     if (head === null) {
+      if (!initialize) return { head: null, treeSha: null, tree: new Map(), manifest: null }
       await gh.initialize(repo)
       head = await gh.head(repo)
     }

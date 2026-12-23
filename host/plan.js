@@ -2,7 +2,7 @@
  * Three-way comparison of local items, remote items and the hashes both sides had at
  * the last successful sync on this machine.
  */
-import { PROTECTED } from './items.js'
+import { PROTECTED, categoryOf } from './items.js'
 
 /**
  * @param {object} input
@@ -10,7 +10,8 @@ import { PROTECTED } from './items.js'
  * @param {Map} input.remote - key to { hash }.
  * @param {Map|null} input.base - key to hash at the last sync, or null before the first one.
  * @param {'two-way'|'backup-only'} input.mode
- * @param {'remote'|undefined} input.restore - take GitHub's version of every item that differs.
+ * @param {'remote'|undefined} input.restore - make this computer match GitHub without ever
+ *   pushing or deleting on GitHub; local-only API keys and plugin sources stay here.
  * @param {Map|undefined} input.choices - key to 'local' or 'remote' for resolved conflicts.
  * @param {'local'|'remote'|undefined} input.choiceForAll - the side every conflict takes.
  * @returns {{ actions: Array<{ key: string, action: string }>, conflicts: string[] }}
@@ -33,7 +34,12 @@ export function computePlan({ local, remote, base, mode, restore, choices, choic
     const B = base?.get(key)
     if (restore === 'remote') {
       if (R !== undefined) take(key, 'remote')
-      else if (mode === 'two-way') take(key, 'local')
+      else if (!PROTECTED.has(key)) {
+        // Restore never writes to GitHub. Settings and skills missing there are removed here;
+        // API keys and plugin sources are left alone, like an archive import.
+        const category = categoryOf(key)
+        if (category === 'settings' || category === 'skills') take(key, 'remote')
+      }
       continue
     }
     if (mode === 'backup-only') {
